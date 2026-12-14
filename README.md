@@ -13,7 +13,7 @@
 *Animated UI, live notification panel progress, unrestricted background downloads, and direct `0/Download/ytdownlodeder` storage.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-1.2.0-FBBF24?style=for-the-badge" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.1-FBBF24?style=for-the-badge" alt="Version 1.2.1" />
   <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 9+" />
   <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/mexxz-01/YoutubeDownloader-Android/releases/latest">
-    <img src="https://img.shields.io/badge/Download-YoutubeDownloader--v1.2.0--By--Mexxz.apk-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+    <img src="https://img.shields.io/badge/Download-YoutubeDownloader--v1.2.1--By--Mexxz.apk-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
@@ -76,7 +76,7 @@ cd YoutubeDownloader-Android
 ```
 
 The signed APK is generated at:
-`app/build/outputs/apk/release/YoutubeDownloader-v1.2.0-By-Mexxz.apk`
+`app/build/outputs/apk/release/YoutubeDownloader-v1.2.1-By-Mexxz.apk`
 
 ---
 

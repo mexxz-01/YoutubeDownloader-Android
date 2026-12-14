@@ -11,30 +11,30 @@
         android:pivotX="54"
         android:pivotY="54">
         <path
-            android:pathData="M34,30 L78,54 L34,78 Z"
-            android:strokeWidth="4.2"
+            android:pathData="M54,32 C72,32 82,36 82,54 C82,72 72,76 54,76 C36,76 26,72 26,54 C26,36 36,32 54,32 Z"
+            android:strokeWidth="2.4"
             android:strokeLineCap="round"
             android:strokeLineJoin="round">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:startX="34"
-                    android:startY="30"
-                    android:endX="74"
-                    android:endY="78"
+                    android:startX="26"
+                    android:startY="32"
+                    android:endX="82"
+                    android:endY="76"
                     android:type="linear">
-                    <item android:offset="0" android:color="#FF232734" />
-                    <item android:offset="1" android:color="#FF12151E" />
+                    <item android:offset="0" android:color="#FF1E222B" />
+                    <item android:offset="1" android:color="#FF0A0B0F" />
                 </gradient>
             </aapt:attr>
             <aapt:attr name="android:strokeColor">
                 <gradient
-                    android:startX="34"
-                    android:startY="30"
-                    android:endX="78"
-                    android:endY="78"
+                    android:startX="26"
+                    android:startY="32"
+                    android:endX="82"
+                    android:endY="76"
                     android:type="linear">
-                    <item android:offset="0" android:color="#FFFF2E54" />
-                    <item android:offset="1" android:color="#FFE11D48" />
+                    <item android:offset="0" android:color="#FFD8DEE9" />
+                    <item android:offset="1" android:color="#FF4C566A" />
                 </gradient>
             </aapt:attr>
         </path>
@@ -42,12 +42,12 @@
 
     <group android:name="arrow_group">
         <path
-            android:pathData="M50,43 L50,57"
+            android:pathData="M54,43 L54,57"
             android:strokeColor="#FFFFFFFF"
             android:strokeWidth="4.2"
             android:strokeLineCap="round" />
         <path
-            android:pathData="M43,51 L50,58 L57,51"
+            android:pathData="M47,51 L54,58 L61,51"
             android:fillColor="#00000000"
             android:strokeColor="#FFFFFFFF"
             android:strokeWidth="4.2"
@@ -56,7 +56,7 @@
     </group>
 
     <path
-        android:pathData="M41,63 Q50,67.5 59,63"
+        android:pathData="M45,63 Q54,67.5 63,63"
         android:fillColor="#00000000"
         android:strokeColor="#FFFBBF24"
         android:strokeWidth="3.2"

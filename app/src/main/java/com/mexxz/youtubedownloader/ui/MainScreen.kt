@@ -207,47 +207,51 @@ fun AnimatedBrandIcon(
                 )
             }
 
-            // Rounded obsidian play-triangle with neon crimson border
-            val tri = Path().apply {
-                moveTo(cx - w * 0.22f, cy - h * 0.26f)
-                lineTo(cx + w * 0.27f, cy)
-                lineTo(cx - w * 0.22f, cy + h * 0.26f)
+            // Sleek black YouTube pill badge with brushed-titanium rim
+            val hw = w * 0.34f
+            val hh = h * 0.24f
+            val bulgeY = hh * 0.09f
+            val bulgeX = hw * 0.045f
+            val c = 0.28f
+            val ytPill = Path().apply {
+                moveTo(cx, cy - hh - bulgeY)
+                cubicTo(cx + hw * (1 - c), cy - hh - bulgeY, cx + hw + bulgeX * 0.3f, cy - hh + hh * 0.08f, cx + hw + bulgeX, cy)
+                cubicTo(cx + hw + bulgeX * 0.3f, cy + hh - hh * 0.08f, cx + hw * (1 - c), cy + hh + bulgeY, cx, cy + hh + bulgeY)
+                cubicTo(cx - hw * (1 - c), cy + hh + bulgeY, cx - hw - bulgeX * 0.3f, cy + hh - hh * 0.08f, cx - hw - bulgeX, cy)
+                cubicTo(cx - hw - bulgeX * 0.3f, cy - hh + hh * 0.08f, cx - hw * (1 - c), cy - hh - bulgeY, cx, cy - hh - bulgeY)
                 close()
             }
             drawPath(
-                path = tri,
-                brush = Brush.linearGradient(listOf(Color(0xFF232734), Color(0xFF12151E)))
+                path = ytPill,
+                brush = Brush.linearGradient(listOf(Color(0xFF1F232C), Color(0xFF0A0B0F)))
             )
             drawPath(
-                path = tri,
-                color = CrimsonAccent,
-                style = Stroke(
-                    width = w * 0.055f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
+                path = ytPill,
+                brush = Brush.linearGradient(
+                    listOf(Color(0xFFD8DEE9).copy(alpha = 0.72f), Color(0xFF4C566A).copy(alpha = 0.55f))
+                ),
+                style = Stroke(width = w * 0.032f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
-            // Smooth bobbing white download arrow inside play core
+            // Smooth bobbing white download arrow inside black YT badge
             val bobPx = arrowBob * (h / 48f)
-            val arrowX = cx - w * 0.04f
             val stemTop = cy - h * 0.11f + bobPx
             val tipY = cy + h * 0.055f + bobPx
             val strokePx = w * 0.064f
 
             drawLine(
                 color = Color.White,
-                start = Offset(arrowX, stemTop),
-                end = Offset(arrowX, tipY),
+                start = Offset(cx, stemTop),
+                end = Offset(cx, tipY),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round
             )
             val wingY = cy - h * 0.02f + bobPx
             val wingX = w * 0.095f
             val chevron = Path().apply {
-                moveTo(arrowX - wingX, wingY)
-                lineTo(arrowX, tipY)
-                lineTo(arrowX + wingX, wingY)
+                moveTo(cx - wingX, wingY)
+                lineTo(cx, tipY)
+                lineTo(cx + wingX, wingY)
             }
             drawPath(
                 path = chevron,
@@ -260,13 +264,13 @@ fun AnimatedBrandIcon(
             )
 
             // Glowing amber tray arc
-            val arcW = w * 0.23f
+            val arcW = w * 0.24f
             drawArc(
                 color = AmberGoldBright,
                 startAngle = 20f,
                 sweepAngle = 140f,
                 useCenter = false,
-                topLeft = Offset(arrowX - arcW / 2f, cy + h * 0.045f),
+                topLeft = Offset(cx - arcW / 2f, cy + h * 0.045f),
                 size = Size(arcW, h * 0.12f),
                 style = Stroke(width = w * 0.046f, cap = StrokeCap.Round)
             )
