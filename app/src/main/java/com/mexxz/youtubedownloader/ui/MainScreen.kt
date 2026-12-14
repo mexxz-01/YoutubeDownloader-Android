@@ -3,25 +3,11 @@ package com.mexxz.youtubedownloader.ui
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,18 +68,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -123,74 +110,21 @@ import com.mexxz.youtubedownloader.ui.components.WatermarkBadge
 import com.mexxz.youtubedownloader.ui.player.BuiltInPlayerScreen
 import com.mexxz.youtubedownloader.ui.theme.CrimsonAccent
 import com.mexxz.youtubedownloader.ui.theme.ErrorRed
-import com.mexxz.youtubedownloader.ui.theme.IndigoAccent
 import com.mexxz.youtubedownloader.ui.theme.SkyCyan
 import com.mexxz.youtubedownloader.ui.theme.SuccessGreen
 import com.mexxz.youtubedownloader.ui.theme.WarningSky
+import kotlinx.coroutines.delay
 
 @Composable
-fun AnimatedBrandIcon(
-    size: Dp = 48.dp,
-    isActive: Boolean = false
-) {
-    val infinite = rememberInfiniteTransition(label = "brandAnim")
-    val spinAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (isActive) 1800 else 6000,
-                easing = LinearEasing
-            )
-        ),
-        label = "spinAngle"
+fun StaticBrandIcon(size: Dp = 46.dp) {
+    Image(
+        painter = painterResource(id = R.drawable.app_logo_badge),
+        contentDescription = "YT Video Downloader Icon",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
     )
-    val breatheScale by infinite.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathe"
-    )
-
-    Box(
-        modifier = Modifier.size(size + 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val r = w * 0.46f
-            rotate(degrees = spinAngle, pivot = center) {
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            Color.Transparent,
-                            CrimsonAccent,
-                            SkyCyan,
-                            Color.Transparent
-                        )
-                    ),
-                    startAngle = 0f,
-                    sweepAngle = 240f,
-                    useCenter = false,
-                    topLeft = Offset(center.x - r, center.y - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-        }
-        Image(
-            painter = painterResource(id = R.drawable.app_logo_badge),
-            contentDescription = "YT Video Downloader Icon",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(size)
-                .scale(breatheScale)
-                .clip(RoundedCornerShape(14.dp))
-        )
-    }
 }
 
 @Composable
@@ -241,66 +175,40 @@ fun MainScreen(
     onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
-    val hasActiveDownload = tasks.any {
-        it.status == DownloadStatus.STARTED || it.status == DownloadStatus.MUXING
-    }
 
-    // Animated drifting aurora background (Navy-Slate + Crimson + Sky-Cyan)
-    val auroraTransition = rememberInfiniteTransition(label = "aurora")
-    val drift by auroraTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "auroraDrift"
-    )
+    // App opening animation only (plays once on cold launch, then stays off inside the app)
+    var showOpeningSplash by rememberSaveable { mutableStateOf(true) }
+    val logoScale = remember { Animatable(0.76f) }
+    val logoAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        if (showOpeningSplash) {
+            logoAlpha.animateTo(1f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+            logoScale.animateTo(1.04f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+            logoScale.animateTo(1f, animationSpec = tween(160, easing = FastOutSlowInEasing))
+            delay(220L)
+            showOpeningSplash = false
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val c1 = Offset(size.width * (0.12f + 0.14f * drift), size.height * (0.10f + 0.06f * drift))
-            val c2 = Offset(size.width * (0.88f - 0.12f * drift), size.height * (0.36f - 0.08f * drift))
-            val c3 = Offset(size.width * (0.45f + 0.10f * drift), size.height * 0.85f)
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(CrimsonAccent.copy(alpha = 0.16f), Color.Transparent),
-                    center = c1,
-                    radius = size.width * 0.78f
-                ),
-                radius = size.width * 0.78f,
-                center = c1
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(SkyCyan.copy(alpha = 0.13f), Color.Transparent),
-                    center = c2,
-                    radius = size.width * 0.78f
-                ),
-                radius = size.width * 0.78f,
-                center = c2
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(IndigoAccent.copy(alpha = 0.10f), Color.Transparent),
-                    center = c3,
-                    radius = size.width * 0.70f
-                ),
-                radius = size.width * 0.70f,
-                center = c3
-            )
-        }
-
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 4.dp
                 ) {
                     Row(
@@ -315,10 +223,7 @@ fun MainScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            AnimatedBrandIcon(
-                                size = 46.dp,
-                                isActive = hasActiveDownload || uiState.isResolving
-                            )
+                            StaticBrandIcon(size = 46.dp)
                             Column {
                                 Text(
                                     text = "YOUTUBEDOWNLOADER",
@@ -385,7 +290,7 @@ fun MainScreen(
             },
             bottomBar = {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 4.dp
                 ) {
                     Box(
@@ -409,12 +314,8 @@ fun MainScreen(
             ) {
                 Spacer(Modifier.height(2.dp))
 
-                // Interactive Permissions Setup Card
-                AnimatedVisibility(
-                    visible = !permissionHealth.allGranted,
-                    enter = fadeIn() + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
+                // Interactive Permissions Setup Card (no animations inside app)
+                if (!permissionHealth.allGranted) {
                     PermissionSetupCard(
                         health = permissionHealth,
                         onNotificationsClick = onRequestNotificationPermission,
@@ -441,9 +342,7 @@ fun MainScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .padding(14.dp)
-                            .animateContentSize(),
+                        modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedTextField(
@@ -546,11 +445,7 @@ fun MainScreen(
                 }
 
                 // Error or status banner
-                AnimatedVisibility(
-                    visible = uiState.errorMessage != null || uiState.statusBanner != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
+                if (uiState.errorMessage != null || uiState.statusBanner != null) {
                     val isError = uiState.errorMessage != null
                     val msg = uiState.errorMessage ?: uiState.statusBanner.orEmpty()
                     Surface(
@@ -617,7 +512,7 @@ fun MainScreen(
                     }
                 }
 
-                // Download Queue or Animated Empty Card
+                // Download Queue or Static Empty Card
                 if (tasks.isEmpty()) {
                     EmptyDashboardCard(modifier = Modifier.weight(1f))
                 } else {
@@ -641,18 +536,44 @@ fun MainScreen(
             }
         }
 
-        // Fullscreen Built-in MX-style Video & Audio Player Overlay
+        // Built-in MX-style Video & Audio Player (instant switch, no in-app animations)
+        uiState.activePlayerTask?.let { playerTask ->
+            BuiltInPlayerScreen(
+                task = playerTask,
+                onClose = onClosePlayer,
+                onOpenExternally = onOpenExternally
+            )
+        }
+
+        // App Opening Launch Animation Overlay
         AnimatedVisibility(
-            visible = uiState.activePlayerTask != null,
-            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.96f),
-            exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.96f)
+            visible = showOpeningSplash,
+            exit = fadeOut(animationSpec = tween(260))
         ) {
-            uiState.activePlayerTask?.let { playerTask ->
-                BuiltInPlayerScreen(
-                    task = playerTask,
-                    onClose = onClosePlayer,
-                    onOpenExternally = onOpenExternally
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier
+                        .scale(logoScale.value)
+                        .alpha(logoAlpha.value)
+                ) {
+                    StaticBrandIcon(size = 112.dp)
+                    Text(
+                        text = "YOUTUBEDOWNLOADER",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    WatermarkBadge()
+                }
             }
         }
     }
@@ -802,7 +723,7 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                containerColor = MaterialTheme.colorScheme.surface
             ),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
@@ -812,14 +733,14 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AnimatedBrandIcon(size = 86.dp, isActive = false)
+                StaticBrandIcon(size = 86.dp)
                 Text(
                     text = "Ready to Download & Play",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Paste a video link, Shorts URL, playlist, @channel, or search keywords. Videos download in the background to 0/Download/ytdownlodeder and play right inside the built-in MX-style player.",
+                    text = "Paste a video link, Shorts URL, playlist, @channel, or search keywords. Supports 4K/2K/HD downloads, YouTube Share sheet, and built-in MX-style playback.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -827,8 +748,8 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    InfoPill("4K / 2K / HD")
                     InfoPill("Built-in Player")
-                    InfoPill("MP4 / WEBM")
                     InfoPill("M4A / OPUS")
                     InfoPill("Android 9+")
                 }
@@ -870,11 +791,7 @@ private fun DownloadTaskCard(
         DownloadStatus.ENQUEUED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val animatedProgress by animateFloatAsState(
-        targetValue = task.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-        label = "downloadProgress"
-    )
+    val safeProgress = if (task.progress.isNaN()) 0f else task.progress.coerceIn(0f, 1f)
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -882,11 +799,11 @@ private fun DownloadTaskCard(
             containerColor = MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier
-            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-            .clickable(enabled = task.status == DownloadStatus.COMPLETED && task.outputUriString != null) {
-                onOpen()
-            }
+        modifier = Modifier.clickable(
+            enabled = task.status == DownloadStatus.COMPLETED && task.outputUriString != null
+        ) {
+            onOpen()
+        }
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -953,7 +870,7 @@ private fun DownloadTaskCard(
                 task.status == DownloadStatus.ENQUEUED
             ) {
                 LinearProgressIndicator(
-                    progress = { animatedProgress },
+                    progress = { safeProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

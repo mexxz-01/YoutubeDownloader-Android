@@ -21,21 +21,23 @@ object MediaStorageHelper {
     private const val SUBFOLDER = "ytdownlodeder"
 
     fun existsInDownloads(context: Context, fileName: String): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = context.contentResolver
-            val projection = arrayOf(MediaStore.Downloads._ID)
-            val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
-            val args = arrayOf(fileName, "%$SUBFOLDER%")
-            resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, args, null)
-                ?.use { cursor -> cursor.count > 0 } ?: false
-        } else {
-            @Suppress("DEPRECATION")
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                SUBFOLDER
-            )
-            File(dir, fileName).exists()
-        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val projection = arrayOf(MediaStore.Downloads._ID)
+                val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
+                val args = arrayOf(fileName, "%$SUBFOLDER%")
+                resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, args, null)
+                    ?.use { cursor -> cursor.count > 0 } ?: false
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    SUBFOLDER
+                )
+                File(dir, fileName).exists()
+            }
+        }.getOrDefault(false)
     }
 
     fun saveToDownloads(

@@ -290,35 +290,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         downloadSubtitles: Boolean,
         injectMetadata: Boolean
     ) {
-        settingsRepo.update {
-            it.copy(
-                lastContainer = option.container,
-                shouldDownloadSubtitles = downloadSubtitles,
-                shouldInjectMetadata = injectMetadata
-            )
-        }
-        val cleanName = FileNameTemplate.sanitize(customFileName.substringBeforeLast('.'))
-            .ifBlank { FileNameTemplate.sanitize(video.title) }
-            .let { "$it.${option.container.extension}" }
+        runCatching {
+            settingsRepo.update {
+                it.copy(
+                    lastContainer = option.container,
+                    shouldDownloadSubtitles = downloadSubtitles,
+                    shouldInjectMetadata = injectMetadata
+                )
+            }
+            val cleanStem = FileNameTemplate.sanitize(customFileName)
+                .ifBlank { FileNameTemplate.sanitize(video.title).ifBlank { video.id } }
+            val cleanName = "$cleanStem.${option.container.extension}"
 
-        downloadManager.enqueueSingle(
-            DownloadTask(
-                video = video,
-                container = option.container,
-                qualityLabel = option.qualityLabel,
-                fileName = cleanName,
-                option = option,
-                downloadSubtitles = downloadSubtitles,
-                injectMetadata = injectMetadata,
-                totalBytes = option.estimatedBytes
+            downloadManager.enqueueSingle(
+                DownloadTask(
+                    video = video,
+                    container = option.container,
+                    qualityLabel = option.qualityLabel,
+                    fileName = cleanName,
+                    option = option,
+                    downloadSubtitles = downloadSubtitles,
+                    injectMetadata = injectMetadata,
+                    totalBytes = option.estimatedBytes
+                )
             )
-        )
-        _uiState.update {
-            it.copy(
-                activeDialog = null,
-                query = "",
-                statusBanner = "Queued \"${video.title}\""
-            )
+            _uiState.update {
+                it.copy(
+                    activeDialog = null,
+                    query = "",
+                    statusBanner = "Queued \"${video.title}\""
+                )
+            }
+        }.onFailure { err ->
+            _uiState.update {
+                it.copy(
+                    activeDialog = null,
+                    errorMessage = err.message ?: "Unable to start download."
+                )
+            }
         }
     }
 

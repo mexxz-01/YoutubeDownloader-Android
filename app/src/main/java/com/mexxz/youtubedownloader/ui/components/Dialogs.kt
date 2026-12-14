@@ -97,17 +97,6 @@ import kotlin.math.roundToInt
 
 @Composable
 fun WatermarkBadge(modifier: Modifier = Modifier) {
-    val infiniteTransition = rememberInfiniteTransition(label = "heartBeat")
-    val heartScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.24f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "heartScale"
-    )
-
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -131,9 +120,7 @@ fun WatermarkBadge(modifier: Modifier = Modifier) {
                 imageVector = Icons.Rounded.Favorite,
                 contentDescription = "Heart Sticker",
                 tint = Color(0xFFFF2E54),
-                modifier = Modifier
-                    .size(15.dp)
-                    .scale(heartScale)
+                modifier = Modifier.size(15.dp)
             )
         }
     }

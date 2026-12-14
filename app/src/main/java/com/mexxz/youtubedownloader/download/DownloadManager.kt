@@ -14,6 +14,7 @@ import com.mexxz.youtubedownloader.core.VideoDownloadOption
 import com.mexxz.youtubedownloader.core.VideoDownloadResolver
 import com.mexxz.youtubedownloader.core.formatBytes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,7 +37,8 @@ class DownloadManager(
     private val settingsRepository: SettingsRepository,
     private val httpClient: OkHttpClient
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
@@ -154,7 +156,9 @@ class DownloadManager(
             }
             activeJobs[task.id] = job
         }
-        syncForegroundNotification()
+        if (activeJobs.isEmpty()) {
+            syncForegroundNotification(force = true)
+        }
     }
 
     private suspend fun runDownloadTask(taskId: String) {
