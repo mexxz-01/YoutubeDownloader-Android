@@ -20,6 +20,7 @@ import com.mexxz.youtubedownloader.core.VideoDownloadResolver
 import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
 import com.mexxz.youtubedownloader.core.formatBytes
+import com.mexxz.youtubedownloader.download.DownloadForegroundService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,6 +94,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 AppUpdater.checkForUpdate(httpClient)
             }.onSuccess { info ->
                 if (info != null) {
+                    DownloadForegroundService.notifyUpdateAvailable(
+                        context = app,
+                        version = info.latestVersion,
+                        apkName = info.apkName
+                    )
                     _uiState.update {
                         it.copy(
                             activeDialog = null,

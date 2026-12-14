@@ -50,12 +50,18 @@ object VideoDownloadResolver {
     ): VideoDownloadOption {
         require(options.isNotEmpty()) { "No downloadable streams available for this video." }
 
+        val videoOptions = options.filter { !it.container.isAudioOnly }
         val containerMatches = options.filter { it.container == container }
-        val pool = if (containerMatches.isNotEmpty()) {
-            containerMatches
-        } else {
-            val sameType = options.filter { it.container.isAudioOnly == container.isAudioOnly }
-            sameType.ifEmpty { options }
+        val pool = when {
+            container.isAudioOnly -> containerMatches.ifEmpty { options.filter { it.container.isAudioOnly }.ifEmpty { options } }
+            preference == VideoQualityPreference.HIGHEST ||
+                (preference.maxHeight != null && preference.maxHeight > 1080) -> {
+                // YouTube serves 1440p (2K) & 2160p (4K) in WEBM/VP9; allow 2K/4K across video containers
+                val over1080 = videoOptions.filter { it.height > 1080 }
+                if (over1080.isNotEmpty()) videoOptions else containerMatches.ifEmpty { videoOptions.ifEmpty { options } }
+            }
+            containerMatches.isNotEmpty() -> containerMatches
+            else -> videoOptions.ifEmpty { options }
         }
 
         if (container.isAudioOnly) {
@@ -215,7 +221,7 @@ object VideoDownloadResolver {
 
     @Suppress("DEPRECATION")
     private fun VideoStream.toStreamSource(): StreamSource {
-        val parsedHeight = parseHeight(resolution)
+        val parsedHeight = height.takeIf { it > 0 } ?: parseHeight(resolution)
         val len = itagItem?.contentLength ?: -1L
         return StreamSource(
             url = content,
@@ -250,9 +256,15 @@ object VideoDownloadResolver {
     }
 
     private fun formatQualityLabel(height: Int, fps: Int, codecHint: String): String {
-        val res = if (height > 0) "${height}p" else "Video"
+        val tier = when {
+            height >= 4320 -> "8K ${height}p"
+            height >= 2160 -> "4K ${height}p"
+            height >= 1440 -> "2K ${height}p"
+            height > 0 -> "${height}p"
+            else -> "Video"
+        }
         val fpsPart = if (fps > 30) "$fps" else ""
-        return "$res$fpsPart • $codecHint"
+        return "$tier$fpsPart • $codecHint"
     }
 
     private fun sumPositive(a: Long, b: Long): Long {

@@ -9,6 +9,7 @@ import com.mexxz.youtubedownloader.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -32,6 +33,7 @@ object AppUpdater {
     suspend fun checkForUpdate(client: OkHttpClient): AppUpdateInfo? = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(RELEASES_LATEST_URL)
+            .cacheControl(CacheControl.FORCE_NETWORK)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "YoutubeDownloader-Android/${BuildConfig.VERSION_NAME}")
             .build()

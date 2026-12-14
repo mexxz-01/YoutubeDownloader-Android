@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.mexxz.youtubedownloader.core.QueryResolver
 import com.mexxz.youtubedownloader.ui.MainScreen
 import com.mexxz.youtubedownloader.ui.MainViewModel
 import com.mexxz.youtubedownloader.ui.PermissionHealth
@@ -137,14 +138,15 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
-        val incoming = when (intent.action) {
+        val rawIncoming = when (intent.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_VIEW -> intent.dataString
             else -> null
         }?.trim()
 
-        if (!incoming.isNullOrEmpty()) {
-            viewModel.submitQuery(incoming)
+        if (!rawIncoming.isNullOrEmpty()) {
+            val extracted = QueryResolver.extractIncomingQuery(rawIncoming)
+            viewModel.submitQuery(extracted)
         }
     }
 

@@ -214,5 +214,29 @@ class DownloadForegroundService : Service() {
                 nm.notify(taskId.hashCode(), notif)
             }
         }
+
+        fun notifyUpdateAvailable(context: Context, version: String, apkName: String) {
+            runCatching {
+                val nm = context.getSystemService(NotificationManager::class.java) ?: return
+                val tapIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val pending = PendingIntent.getActivity(
+                    context,
+                    9921,
+                    tapIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val notif = NotificationCompat.Builder(context, YoutubeDownloaderApp.COMPLETED_CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setContentTitle("New Update Found: v$version")
+                    .setContentText("Tap to download & install $apkName")
+                    .setSubText(context.getString(R.string.watermark_text))
+                    .setAutoCancel(true)
+                    .setContentIntent(pending)
+                    .build()
+                nm.notify(9921, notif)
+            }
+        }
     }
 }

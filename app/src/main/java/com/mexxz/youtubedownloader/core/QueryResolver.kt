@@ -16,6 +16,21 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 object QueryResolver {
 
+    fun extractIncomingQuery(sharedText: String): String {
+        val trimmed = sharedText.trim()
+        val ytUrl = Regex("""https?://(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/\S+""", RegexOption.IGNORE_CASE)
+            .find(trimmed)
+            ?.value
+            ?.trimEnd(',', '.', ')', ']', '"', '\'')
+        if (!ytUrl.isNullOrBlank()) return ytUrl
+
+        val anyUrl = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+            .find(trimmed)
+            ?.value
+            ?.trimEnd(',', '.', ')', ']', '"', '\'')
+        return if (!anyUrl.isNullOrBlank()) anyUrl else trimmed
+    }
+
     suspend fun resolve(rawQuery: String): QueryResult = withContext(Dispatchers.IO) {
         val lines = rawQuery
             .lines()

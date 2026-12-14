@@ -154,14 +154,21 @@ fun SingleDownloadDialog(
 ) {
     val video = details.video
     val options = details.options
-    var selectedContainer by remember {
-        mutableStateOf(
-            options.firstOrNull { it.container == settings.lastContainer }?.container
-                ?: options.first().container
-        )
-    }
+    // null = "All Video (4K / 2K / HD)" so 4K/2K WEBM and 1080p MP4 appear together immediately
+    var selectedContainer by remember { mutableStateOf<DownloadContainer?>(null) }
     val filteredOptions = remember(selectedContainer, options) {
-        options.filter { it.container == selectedContainer }.ifEmpty { options }
+        val list = if (selectedContainer == null) {
+            options
+                .filter { !it.container.isAudioOnly }
+                .sortedWith(
+                    compareByDescending<VideoDownloadOption> { it.height }
+                        .thenByDescending { it.fps }
+                        .thenBy { if (it.container == DownloadContainer.MP4) 0 else 1 }
+                )
+        } else {
+            options.filter { it.container == selectedContainer }
+        }
+        list.ifEmpty { options }
     }
     var selectedOption by remember(filteredOptions) {
         mutableStateOf(filteredOptions.first())
@@ -261,6 +268,18 @@ fun SingleDownloadDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    FilterChip(
+                        selected = selectedContainer == null,
+                        onClick = { selectedContainer = null },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Movie,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = { Text("All Video (4K/2K/HD)") }
+                    )
                     availableContainers.forEach { container ->
                         FilterChip(
                             selected = selectedContainer == container,
