@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YoutubeDownloader</string>
+    <string name="watermark_text">designed and madeby mexxz</string>
+    <string name="download_channel_name">Media Downloads</string>
+    <string name="download_channel_desc">Active video and audio download progress</string>
+</resources>

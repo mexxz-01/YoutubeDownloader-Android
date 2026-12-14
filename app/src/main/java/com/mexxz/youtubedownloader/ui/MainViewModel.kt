@@ -1,0 +1,248 @@
+package com.mexxz.youtubedownloader.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mexxz.youtubedownloader.YoutubeDownloaderApp
+import com.mexxz.youtubedownloader.core.AppSettings
+import com.mexxz.youtubedownloader.core.DownloadContainer
+import com.mexxz.youtubedownloader.core.DownloadTask
+import com.mexxz.youtubedownloader.core.FileNameTemplate
+import com.mexxz.youtubedownloader.core.QueryResolver
+import com.mexxz.youtubedownloader.core.QueryResult
+import com.mexxz.youtubedownloader.core.QueryResultKind
+import com.mexxz.youtubedownloader.core.ThemeMode
+import com.mexxz.youtubedownloader.core.VideoDownloadDetails
+import com.mexxz.youtubedownloader.core.VideoDownloadOption
+import com.mexxz.youtubedownloader.core.VideoDownloadResolver
+import com.mexxz.youtubedownloader.core.VideoItem
+import com.mexxz.youtubedownloader.core.VideoQualityPreference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface ActiveDialog {
+    data class SingleSetup(val details: VideoDownloadDetails) : ActiveDialog
+    data class MultipleSetup(val result: QueryResult) : ActiveDialog
+    data object Settings : ActiveDialog
+    data object AuthSetup : ActiveDialog
+}
+
+data class MainUiState(
+    val query: String = "",
+    val isResolving: Boolean = false,
+    val statusBanner: String? = null,
+    val errorMessage: String? = null,
+    val activeDialog: ActiveDialog? = null
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as YoutubeDownloaderApp
+    private val settingsRepo = app.settingsRepository
+    private val downloadManager = app.downloadManager
+
+    val settings: StateFlow<AppSettings> = settingsRepo.settings
+    val tasks: StateFlow<List<DownloadTask>> = downloadManager.tasks
+
+    private val _uiState = MutableStateFlow(MainUiState())
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    fun updateQuery(newQuery: String) {
+        _uiState.update { it.copy(query = newQuery, errorMessage = null) }
+    }
+
+    fun submitQuery(overrideQuery: String? = null) {
+        val raw = (overrideQuery ?: _uiState.value.query).trim()
+        if (raw.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Paste a YouTube link or enter a search query.") }
+            return
+        }
+        if (overrideQuery != null) {
+            _uiState.update { it.copy(query = raw) }
+        }
+        if (_uiState.value.isResolving) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isResolving = true, errorMessage = null, statusBanner = null) }
+            runCatching {
+                val result = QueryResolver.resolve(raw)
+                if (result.videos.isEmpty()) {
+                    error("No downloadable videos found for that query.")
+                }
+                if (result.kind == QueryResultKind.VIDEO && result.videos.size == 1) {
+                    val details = VideoDownloadResolver.getDownloadDetails(result.videos.first())
+                    if (details.options.isEmpty()) {
+                        error("No compatible streams found for this video.")
+                    }
+                    ActiveDialog.SingleSetup(details)
+                } else {
+                    ActiveDialog.MultipleSetup(result)
+                }
+            }.onSuccess { dialog ->
+                _uiState.update { it.copy(isResolving = false, activeDialog = dialog) }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isResolving = false,
+                        errorMessage = err.message ?: "Failed to resolve query."
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissDialog() {
+        _uiState.update { it.copy(activeDialog = null) }
+    }
+
+    fun openSettings() {
+        _uiState.update { it.copy(activeDialog = ActiveDialog.Settings) }
+    }
+
+    fun openAuthSetup() {
+        _uiState.update { it.copy(activeDialog = ActiveDialog.AuthSetup) }
+    }
+
+    fun clearBanner() {
+        _uiState.update { it.copy(errorMessage = null, statusBanner = null) }
+    }
+
+    fun startSingleDownload(
+        video: VideoItem,
+        option: VideoDownloadOption,
+        customFileName: String,
+        downloadSubtitles: Boolean,
+        injectMetadata: Boolean
+    ) {
+        settingsRepo.update {
+            it.copy(
+                lastContainer = option.container,
+                shouldDownloadSubtitles = downloadSubtitles,
+                shouldInjectMetadata = injectMetadata
+            )
+        }
+        val cleanName = FileNameTemplate.sanitize(customFileName.substringBeforeLast('.'))
+            .ifBlank { FileNameTemplate.sanitize(video.title) }
+            .let { "$it.${option.container.extension}" }
+
+        downloadManager.enqueueSingle(
+            DownloadTask(
+                video = video,
+                container = option.container,
+                qualityLabel = option.qualityLabel,
+                fileName = cleanName,
+                option = option,
+                downloadSubtitles = downloadSubtitles,
+                injectMetadata = injectMetadata,
+                totalBytes = option.estimatedBytes
+            )
+        )
+        _uiState.update {
+            it.copy(
+                activeDialog = null,
+                query = "",
+                statusBanner = "Queued \"${video.title}\""
+            )
+        }
+    }
+
+    fun startMultipleDownloads(
+        videos: List<VideoItem>,
+        container: DownloadContainer,
+        qualityPreference: VideoQualityPreference,
+        downloadSubtitles: Boolean
+    ) {
+        if (videos.isEmpty()) return
+        val currentSettings = settingsRepo.settings.value
+        settingsRepo.update {
+            it.copy(
+                lastContainer = container,
+                lastQualityPreference = qualityPreference,
+                shouldDownloadSubtitles = downloadSubtitles
+            )
+        }
+
+        val total = videos.size
+        val tasks = videos.mapIndexed { idx, video ->
+            val fileName = FileNameTemplate.apply(
+                template = currentSettings.fileNameTemplate,
+                video = video,
+                extension = container.extension,
+                index = idx + 1,
+                total = total
+            )
+            DownloadTask(
+                video = video,
+                container = container,
+                qualityLabel = if (container.isAudioOnly) container.label else qualityPreference.label,
+                fileName = fileName,
+                option = null,
+                qualityPreference = qualityPreference,
+                downloadSubtitles = downloadSubtitles,
+                injectMetadata = currentSettings.shouldInjectMetadata
+            )
+        }
+
+        downloadManager.enqueueBatch(tasks)
+        _uiState.update {
+            it.copy(
+                activeDialog = null,
+                query = "",
+                statusBanner = "Queued ${tasks.size} downloads"
+            )
+        }
+    }
+
+    fun cancelTask(id: String) = downloadManager.cancel(id)
+    fun retryTask(id: String) = downloadManager.retry(id)
+    fun removeTask(id: String) = downloadManager.remove(id)
+    fun clearFinishedTasks() = downloadManager.clearFinished()
+
+    fun openDownloadedFile(task: DownloadTask) {
+        if (!downloadManager.openTask(task)) {
+            _uiState.update { it.copy(errorMessage = "No compatible player app found.") }
+        }
+    }
+
+    fun shareDownloadedFile(task: DownloadTask) {
+        if (!downloadManager.shareTask(task)) {
+            _uiState.update { it.copy(errorMessage = "Unable to share file.") }
+        }
+    }
+
+    fun updateThemeMode(mode: ThemeMode) {
+        settingsRepo.update { it.copy(themeMode = mode) }
+    }
+
+    fun updateParallelLimit(limit: Int) {
+        settingsRepo.update { it.copy(parallelLimit = limit) }
+    }
+
+    fun updateFileNameTemplate(template: String) {
+        settingsRepo.update { it.copy(fileNameTemplate = template) }
+    }
+
+    fun updateSkipExisting(enabled: Boolean) {
+        settingsRepo.update { it.copy(shouldSkipExistingFiles = enabled) }
+    }
+
+    fun updateDefaultSubtitles(enabled: Boolean) {
+        settingsRepo.update { it.copy(shouldDownloadSubtitles = enabled) }
+    }
+
+    fun updateDefaultMetadata(enabled: Boolean) {
+        settingsRepo.update { it.copy(shouldInjectMetadata = enabled) }
+    }
+
+    fun saveAuthCookies(cookies: String) {
+        settingsRepo.update { it.copy(authCookies = cookies.trim()) }
+        _uiState.update {
+            it.copy(
+                activeDialog = null,
+                statusBanner = if (cookies.isBlank()) "YouTube cookies cleared" else "YouTube cookies saved"
+            )
+        }
+    }
+}
