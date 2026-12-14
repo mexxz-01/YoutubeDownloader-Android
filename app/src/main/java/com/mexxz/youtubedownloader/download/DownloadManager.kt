@@ -20,6 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +33,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
 class DownloadManager(
@@ -46,9 +52,7 @@ class DownloadManager(
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
 
-    fun enqueueSingle(
-        task: DownloadTask
-    ) {
+    fun enqueueSingle(task: DownloadTask) {
         _tasks.update { listOf(task) + it }
         dispatchQueue()
     }
@@ -68,7 +72,7 @@ class DownloadManager(
                 errorMessage = null
             )
         }
-        syncForegroundNotification()
+        syncForegroundNotification(force = true)
         dispatchQueue()
     }
 
@@ -90,7 +94,7 @@ class DownloadManager(
                 )
             }
         }
-        syncForegroundNotification()
+        syncForegroundNotification(force = true)
     }
 
     fun retry(taskId: String) {
@@ -111,7 +115,7 @@ class DownloadManager(
     fun remove(taskId: String) {
         activeJobs.remove(taskId)?.cancel()
         _tasks.update { list -> list.filterNot { it.id == taskId } }
-        syncForegroundNotification()
+        syncForegroundNotification(force = true)
         dispatchQueue()
     }
 
@@ -186,10 +190,10 @@ class DownloadManager(
                 it.copy(
                     status = DownloadStatus.STARTED,
                     progress = 0.02f,
-                    statusDetail = "Preparing streams..."
+                    statusDetail = "Preparing high-speed streams..."
                 )
             }
-            syncForegroundNotification()
+            syncForegroundNotification(force = true)
 
             val resolvedDetails = if (initialTask.option == null || initialTask.downloadSubtitles) {
                 VideoDownloadResolver.getDownloadDetails(initialTask.video)
@@ -227,26 +231,23 @@ class DownloadManager(
             if (selectedOption.isMuxedAlready) {
                 val singleStream = selectedOption.videoStream ?: selectedOption.audioStream
                     ?: error("Stream URL missing.")
-                downloadStreamToFile(
+                downloadStreamFast(
                     stream = singleStream,
-                    destFile = outputTempFile,
-                    onProgress = { downloaded, total ->
-                        val frac = if (total > 0) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.96f) else 0.5f
-                        updateTask(taskId) {
-                            it.copy(
-                                status = DownloadStatus.STARTED,
-                                progress = frac,
-                                downloadedBytes = downloaded,
-                                totalBytes = if (total > 0) total else it.totalBytes,
-                                statusDetail = if (total > 0) {
-                                    "${formatBytes(downloaded)} / ${formatBytes(total)}"
-                                } else {
-                                    formatBytes(downloaded)
-                                }
-                            )
-                        }
+                    destFile = outputTempFile
+                ) { downloaded, total, speedBps ->
+                    val frac = if (total > 0) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.96f) else 0.5f
+                    val speedStr = if (speedBps > 0) "${formatBytes(speedBps)}/s • " else ""
+                    val sizeStr = if (total > 0) "${formatBytes(downloaded)} / ${formatBytes(total)}" else formatBytes(downloaded)
+                    updateTask(taskId) {
+                        it.copy(
+                            status = DownloadStatus.STARTED,
+                            progress = frac,
+                            downloadedBytes = downloaded,
+                            totalBytes = if (total > 0) total else it.totalBytes,
+                            statusDetail = "$speedStr$sizeStr"
+                        )
                     }
-                )
+                }
             } else {
                 val vStream = selectedOption.videoStream ?: error("Video stream missing.")
                 val aStream = selectedOption.audioStream ?: error("Audio stream missing.")
@@ -254,43 +255,65 @@ class DownloadManager(
                 val videoTemp = File(tempDir, "video.${vStream.formatSuffix}")
                 val audioTemp = File(tempDir, "audio.${aStream.formatSuffix}")
 
-                val estTotal = (vStream.contentLength.coerceAtLeast(0L) +
-                    aStream.contentLength.coerceAtLeast(0L))
+                // Probe exact lengths if missing, then download Video & Audio concurrently
+                val vLen = resolveContentLength(vStream)
+                val aLen = resolveContentLength(aStream)
+                val estTotal = (vLen.coerceAtLeast(0L) + aLen.coerceAtLeast(0L))
 
-                downloadStreamToFile(
-                    stream = vStream,
-                    destFile = videoTemp,
-                    onProgress = { downloaded, vTotal ->
-                        val vFrac = if (vTotal > 0) downloaded.toFloat() / vTotal.toFloat() else 0.5f
-                        updateTask(taskId) {
-                            it.copy(
-                                status = DownloadStatus.STARTED,
-                                progress = (vFrac * 0.68f).coerceIn(0.02f, 0.68f),
-                                downloadedBytes = downloaded,
-                                totalBytes = if (estTotal > 0) estTotal else vTotal,
-                                statusDetail = "Video: ${formatBytes(downloaded)}"
-                            )
+                val vDownloaded = AtomicLong(0L)
+                val aDownloaded = AtomicLong(0L)
+                val vSpeed = AtomicLong(0L)
+                val aSpeed = AtomicLong(0L)
+                val lastUiTick = AtomicLong(0L)
+
+                fun publishCombinedProgress(force: Boolean = false) {
+                    val now = System.currentTimeMillis()
+                    val prev = lastUiTick.get()
+                    if (!force && now - prev < 180L) return
+                    if (!force && !lastUiTick.compareAndSet(prev, now)) return
+
+                    val done = vDownloaded.get() + aDownloaded.get()
+                    val total = if (estTotal > 0L) estTotal else done.coerceAtLeast(1L)
+                    val frac = (done.toFloat() / total.toFloat()).coerceIn(0.02f, 0.88f)
+                    val spd = vSpeed.get() + aSpeed.get()
+                    val speedStr = if (spd > 0L) "${formatBytes(spd)}/s • " else ""
+                    val sizeStr = if (estTotal > 0L) "${formatBytes(done)} / ${formatBytes(estTotal)}" else formatBytes(done)
+
+                    updateTask(taskId) {
+                        it.copy(
+                            status = DownloadStatus.STARTED,
+                            progress = frac,
+                            downloadedBytes = done,
+                            totalBytes = if (estTotal > 0L) estTotal else done,
+                            statusDetail = "$speedStr$sizeStr"
+                        )
+                    }
+                }
+
+                coroutineScope {
+                    val videoJob = async {
+                        downloadStreamFast(
+                            stream = vStream.copy(contentLength = vLen),
+                            destFile = videoTemp
+                        ) { d, _, spd ->
+                            vDownloaded.set(d)
+                            vSpeed.set(spd)
+                            publishCombinedProgress()
                         }
                     }
-                )
-
-                val vActualSize = videoTemp.length()
-                downloadStreamToFile(
-                    stream = aStream,
-                    destFile = audioTemp,
-                    onProgress = { downloaded, aTotal ->
-                        val aFrac = if (aTotal > 0) downloaded.toFloat() / aTotal.toFloat() else 0.5f
-                        updateTask(taskId) {
-                            it.copy(
-                                status = DownloadStatus.STARTED,
-                                progress = (0.68f + aFrac * 0.20f).coerceIn(0.68f, 0.88f),
-                                downloadedBytes = vActualSize + downloaded,
-                                totalBytes = vActualSize + (if (aTotal > 0) aTotal else 0L),
-                                statusDetail = "Audio: ${formatBytes(downloaded)}"
-                            )
+                    val audioJob = async {
+                        downloadStreamFast(
+                            stream = aStream.copy(contentLength = aLen),
+                            destFile = audioTemp
+                        ) { d, _, spd ->
+                            aDownloaded.set(d)
+                            aSpeed.set(spd)
+                            publishCombinedProgress()
                         }
                     }
-                )
+                    awaitAll(videoJob, audioJob)
+                }
+                publishCombinedProgress(force = true)
 
                 updateTask(taskId) {
                     it.copy(
@@ -299,14 +322,22 @@ class DownloadManager(
                         statusDetail = "Muxing video & audio..."
                     )
                 }
-                syncForegroundNotification()
+                syncForegroundNotification(force = true)
 
-                muxWithFallback(
-                    videoTemp = videoTemp,
-                    audioTemp = audioTemp,
-                    outputTempFile = outputTempFile,
+                AndroidMediaMuxer.mux(
+                    videoFile = videoTemp,
+                    audioFile = audioTemp,
+                    outputFile = outputTempFile,
                     container = finalContainer,
-                    taskId = taskId
+                    onProgress = { frac ->
+                        updateTask(taskId) {
+                            it.copy(
+                                status = DownloadStatus.MUXING,
+                                progress = (0.89f + frac * 0.09f).coerceIn(0.89f, 0.98f),
+                                statusDetail = "Muxing ${(frac * 100).toInt()}%"
+                            )
+                        }
+                    }
                 )
             }
 
@@ -331,7 +362,7 @@ class DownloadManager(
                 if (sub != null) {
                     runCatching {
                         val subFile = File(tempDir, "sub.${sub.extension}")
-                        downloadUrlToFile(sub.url, subFile)
+                        downloadSingleStream(sub.url, subFile, null)
                         val stem = finalFileName.substringBeforeLast('.')
                         MediaStorageHelper.saveToDownloads(
                             context = context,
@@ -396,85 +427,146 @@ class DownloadManager(
         }
     }
 
-    private suspend fun muxWithFallback(
-        videoTemp: File,
-        audioTemp: File,
-        outputTempFile: File,
-        container: DownloadContainer,
-        taskId: String
-    ) {
-        AndroidMediaMuxer.mux(
-            videoFile = videoTemp,
-            audioFile = audioTemp,
-            outputFile = outputTempFile,
-            container = container,
-            onProgress = { frac ->
-                updateTask(taskId) {
-                    it.copy(
-                        status = DownloadStatus.MUXING,
-                        progress = (0.89f + frac * 0.09f).coerceIn(0.89f, 0.98f),
-                        statusDetail = "Muxing ${(frac * 100).toInt()}%"
-                    )
+    private fun resolveContentLength(stream: StreamSource): Long {
+        if (stream.contentLength > 0L) return stream.contentLength
+        return runCatching {
+            val probeReq = Request.Builder()
+                .url(stream.url)
+                .header("User-Agent", OkHttpNewPipeDownloader.USER_AGENT)
+                .header("Range", "bytes=0-0")
+                .build()
+            httpClient.newCall(probeReq).execute().use { resp ->
+                val contentRange = resp.header("Content-Range")
+                val totalFromRange = contentRange
+                    ?.substringAfter('/', "")
+                    ?.trim()
+                    ?.toLongOrNull()
+                if (totalFromRange != null && totalFromRange > 0L) {
+                    totalFromRange
+                } else {
+                    resp.header("Content-Length")?.toLongOrNull() ?: -1L
                 }
             }
-        )
+        }.getOrDefault(-1L)
     }
 
-    private suspend fun downloadStreamToFile(
+    private suspend fun downloadStreamFast(
         stream: StreamSource,
         destFile: File,
-        onProgress: (downloaded: Long, total: Long) -> Unit
+        onProgress: (downloaded: Long, total: Long, speedBytesPerSec: Long) -> Unit
     ) {
-        val total = stream.contentLength
-        if (total > 0L) {
-            // Download in 4MB Range chunks so YouTube never throttles progressive streams
-            val chunkSize = 4L * 1024L * 1024L
-            var offset = 0L
-            FileOutputStream(destFile, false).use { out ->
-                while (offset < total) {
-                    coroutineContext.ensureActive()
-                    val end = minOf(offset + chunkSize - 1L, total - 1L)
-                    val req = Request.Builder()
-                        .url(stream.url)
-                        .header("User-Agent", OkHttpNewPipeDownloader.USER_AGENT)
-                        .header("Range", "bytes=$offset-$end")
-                        .build()
+        val total = resolveContentLength(stream)
+        if (total < 2L * 1024L * 1024L) {
+            // Small streams (<2MB) finish faster in a single direct HTTP/2 request
+            downloadSingleStream(stream.url, destFile, onProgress)
+            return
+        }
 
-                    httpClient.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful && resp.code != 206) {
-                            error("HTTP ${resp.code} while downloading media")
-                        }
-                        val body = resp.body ?: error("Empty HTTP response body")
-                        val buffer = ByteArray(32 * 1024)
-                        body.byteStream().use { input ->
-                            var lastUiTick = System.currentTimeMillis()
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                out.write(buffer, 0, read)
-                                offset += read
+        // Parallel multi-connection byte-range segmented download (6 workers for >20MB, 4 otherwise)
+        val segmentCount = if (total >= 20L * 1024L * 1024L) 6 else 4
+        val segmentSize = total / segmentCount
+
+        RandomAccessFile(destFile, "rw").use { raf ->
+            raf.setLength(total)
+            val channel = raf.channel
+            val totalDownloaded = AtomicLong(0L)
+            val startTimeMs = System.currentTimeMillis()
+            val lastTickMs = AtomicLong(startTimeMs)
+            val lastTickBytes = AtomicLong(0L)
+
+            val ranges = (0 until segmentCount).map { idx ->
+                val start = idx * segmentSize
+                val end = if (idx == segmentCount - 1) total - 1L else (start + segmentSize - 1L)
+                start to end
+            }
+
+            try {
+                coroutineScope {
+                    ranges.map { (start, end) ->
+                        async(Dispatchers.IO) {
+                            downloadRangeIntoChannel(
+                                url = stream.url,
+                                start = start,
+                                end = end,
+                                channel = channel
+                            ) { delta ->
+                                val done = totalDownloaded.addAndGet(delta)
                                 val now = System.currentTimeMillis()
-                                if (now - lastUiTick >= 150L) {
-                                    lastUiTick = now
-                                    onProgress(offset, total)
+                                val prev = lastTickMs.get()
+                                val elapsed = now - prev
+                                if (elapsed >= 180L && lastTickMs.compareAndSet(prev, now)) {
+                                    val prevBytes = lastTickBytes.getAndSet(done)
+                                    val speed = ((done - prevBytes) * 1000L) / elapsed.coerceAtLeast(1L)
+                                    onProgress(done, total, speed.coerceAtLeast(0L))
                                 }
                             }
                         }
-                    }
+                    }.awaitAll()
                 }
-                out.flush()
+                channel.force(true)
+                val totalElapsed = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(1L)
+                val avgSpeed = (total * 1000L) / totalElapsed
+                onProgress(total, total, avgSpeed)
+            } catch (_: RangeNotSupportedException) {
+                // Fallback if CDN returns 200 OK instead of 206 Partial Content
+                downloadSingleStream(stream.url, destFile, onProgress)
             }
-            onProgress(offset, total)
-        } else {
-            downloadUrlToFile(stream.url, destFile, onProgress)
         }
     }
 
-    private suspend fun downloadUrlToFile(
+    private class RangeNotSupportedException : Exception()
+
+    private suspend fun downloadRangeIntoChannel(
+        url: String,
+        start: Long,
+        end: Long,
+        channel: java.nio.channels.FileChannel,
+        onDelta: (Long) -> Unit
+    ) {
+        // Sub-chunk into max 8MB ranges per request so YouTube never throttles long-lived ranges
+        val maxSubChunk = 8L * 1024L * 1024L
+        var pos = start
+        val buffer = ByteArray(128 * 1024)
+
+        while (pos <= end) {
+            coroutineContext.ensureActive()
+            val subEnd = minOf(pos + maxSubChunk - 1L, end)
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", OkHttpNewPipeDownloader.USER_AGENT)
+                .header("Range", "bytes=$pos-$subEnd")
+                .build()
+
+            httpClient.newCall(req).execute().use { resp ->
+                if (resp.code == 200 && pos == 0L) {
+                    throw RangeNotSupportedException()
+                }
+                if (!resp.isSuccessful && resp.code != 206) {
+                    error("HTTP ${resp.code} while downloading segment")
+                }
+                val body = resp.body ?: error("Empty segment response")
+                body.byteStream().use { input ->
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        val bb = ByteBuffer.wrap(buffer, 0, read)
+                        var written = 0
+                        while (bb.hasRemaining()) {
+                            written += channel.write(bb, pos + written)
+                        }
+                        pos += read
+                        onDelta(read.toLong())
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun downloadSingleStream(
         url: String,
         destFile: File,
-        onProgress: ((downloaded: Long, total: Long) -> Unit)? = null
+        onProgress: ((downloaded: Long, total: Long, speedBytesPerSec: Long) -> Unit)?
     ) {
         val req = Request.Builder()
             .url(url)
@@ -485,10 +577,12 @@ class DownloadManager(
             val body = resp.body ?: error("Empty response body")
             val total = body.contentLength()
             var downloaded = 0L
-            val buffer = ByteArray(32 * 1024)
+            val startMs = System.currentTimeMillis()
+            var lastUiTick = startMs
+            var lastBytes = 0L
+            val buffer = ByteArray(128 * 1024)
             FileOutputStream(destFile, false).use { out ->
                 body.byteStream().use { input ->
-                    var lastUiTick = System.currentTimeMillis()
                     while (true) {
                         coroutineContext.ensureActive()
                         val read = input.read(buffer)
@@ -496,15 +590,19 @@ class DownloadManager(
                         out.write(buffer, 0, read)
                         downloaded += read
                         val now = System.currentTimeMillis()
-                        if (onProgress != null && now - lastUiTick >= 150L) {
+                        val elapsed = now - lastUiTick
+                        if (onProgress != null && elapsed >= 180L) {
+                            val speed = ((downloaded - lastBytes) * 1000L) / elapsed.coerceAtLeast(1L)
                             lastUiTick = now
-                            onProgress(downloaded, total)
+                            lastBytes = downloaded
+                            onProgress(downloaded, total, speed.coerceAtLeast(0L))
                         }
                     }
                 }
                 out.flush()
             }
-            onProgress?.invoke(downloaded, total)
+            val totalElapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+            onProgress?.invoke(downloaded, total, (downloaded * 1000L) / totalElapsed)
         }
     }
 

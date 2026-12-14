@@ -19,10 +19,10 @@ android {
 
     defaultConfig {
         applicationId = "com.mexxz.youtubedownloader"
-        minSdk = 28 // Android 9.0 (Pie) and higher
+        minSdk = 33 // Android 13+ (API 33+)
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.1"
+        versionCode = 11
+        versionName = "1.6.0"
 
         vectorDrawables {
             useSupportLibrary = true

@@ -129,14 +129,10 @@ fun YoutubeDownloaderTheme(
  */
 @Composable
 fun LiquidGlassBackdrop() {
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.graphicsLayer {
-            renderEffect = RenderEffect
-                .createBlurEffect(90f, 90f, Shader.TileMode.CLAMP)
-                .asComposeRenderEffect()
-        }
-    } else {
-        Modifier
+    val blurModifier = Modifier.graphicsLayer {
+        renderEffect = RenderEffect
+            .createBlurEffect(90f, 90f, Shader.TileMode.CLAMP)
+            .asComposeRenderEffect()
     }
 
     Box(

@@ -42,29 +42,27 @@ class YoutubeDownloaderApp : Application() {
     }
 
     private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java) ?: return
+        val nm = getSystemService(NotificationManager::class.java) ?: return
 
-            val progressChannel = NotificationChannel(
-                DOWNLOAD_CHANNEL_ID,
-                getString(R.string.download_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.download_channel_desc)
-                setShowBadge(false)
-            }
-
-            val completedChannel = NotificationChannel(
-                COMPLETED_CHANNEL_ID,
-                getString(R.string.completed_channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = getString(R.string.completed_channel_desc)
-            }
-
-            nm.createNotificationChannel(progressChannel)
-            nm.createNotificationChannel(completedChannel)
+        val progressChannel = NotificationChannel(
+            DOWNLOAD_CHANNEL_ID,
+            getString(R.string.download_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = getString(R.string.download_channel_desc)
+            setShowBadge(false)
         }
+
+        val completedChannel = NotificationChannel(
+            COMPLETED_CHANNEL_ID,
+            getString(R.string.completed_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = getString(R.string.completed_channel_desc)
+        }
+
+        nm.createNotificationChannel(progressChannel)
+        nm.createNotificationChannel(completedChannel)
     }
 
     companion object {

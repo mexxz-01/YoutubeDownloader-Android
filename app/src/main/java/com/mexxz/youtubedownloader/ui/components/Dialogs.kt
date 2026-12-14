@@ -813,7 +813,7 @@ fun SettingsDialog(
                 }
 
                 Text(
-                    text = "Files are saved to 0/Download/ytdownlodeder • Android 9+ (API 28+) supported.",
+                    text = "Files are saved to 0/Download/ytdownlodeder • Android 13+ (API 33+) native.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -131,11 +131,9 @@ class MainActivity : ComponentActivity() {
 
     private fun applyFullscreenMode() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.systemBarsBehavior =
@@ -158,40 +156,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPermissionHealth() {
-        val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val notificationsGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED &&
+            NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+        val storageGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.READ_MEDIA_VIDEO
+        ) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(
                 this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED &&
-                NotificationManagerCompat.from(this).areNotificationsEnabled()
-        } else {
-            NotificationManagerCompat.from(this).areNotificationsEnabled()
-        }
-
-        val storageGranted = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_MEDIA_VIDEO
-                ) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.READ_MEDIA_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
-            }
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q -> {
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-            else -> {
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                ) == PackageManager.PERMISSION_GRANTED
-            }
-        }
+                Manifest.permission.READ_MEDIA_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
 
         val pm = getSystemService(PowerManager::class.java)
         val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(packageName) ?: true
@@ -204,45 +182,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestRuntimePermissions() {
-        val needed = mutableListOf<String>()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val needed = buildList {
             if (ContextCompat.checkSelfPermission(
-                    this,
+                    this@MainActivity,
                     Manifest.permission.POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                needed += Manifest.permission.POST_NOTIFICATIONS
+                add(Manifest.permission.POST_NOTIFICATIONS)
             }
             if (ContextCompat.checkSelfPermission(
-                    this,
+                    this@MainActivity,
                     Manifest.permission.READ_MEDIA_VIDEO
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                needed += Manifest.permission.READ_MEDIA_VIDEO
+                add(Manifest.permission.READ_MEDIA_VIDEO)
             }
             if (ContextCompat.checkSelfPermission(
-                    this,
+                    this@MainActivity,
                     Manifest.permission.READ_MEDIA_AUDIO
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                needed += Manifest.permission.READ_MEDIA_AUDIO
-            }
-        } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                needed += Manifest.permission.WRITE_EXTERNAL_STORAGE
-            }
-        } else {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                needed += Manifest.permission.READ_EXTERNAL_STORAGE
+                add(Manifest.permission.READ_MEDIA_AUDIO)
             }
         }
 
@@ -254,8 +214,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openOrRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
+        if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED

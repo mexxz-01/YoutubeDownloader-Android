@@ -227,12 +227,8 @@ object VideoDownloadResolver {
         )
     }
 
-    private fun isMediaMuxerFriendlyMp4(stream: VideoStream): Boolean {
-        val codec = stream.codec?.lowercase() ?: return true
-        // Android 10+ (API 29+) MediaMuxer supports AV1 in MP4; on Android 9 stick to H.264/HEVC
-        if (codec.startsWith("av01")) {
-            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        }
+    private fun isMediaMuxerFriendlyMp4(@Suppress("UNUSED_PARAMETER") stream: VideoStream): Boolean {
+        // Android 13+ (API 33+) MediaMuxer natively supports H.264, HEVC, and AV1 in MP4.
         return true
     }
 

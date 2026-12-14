@@ -874,7 +874,7 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
                     InfoPill("4K / 2K / HD")
                     InfoPill("Built-in Player")
                     InfoPill("M4A / OPUS")
-                    InfoPill("Android 9+")
+                    InfoPill("Android 13+")
                 }
             }
         }

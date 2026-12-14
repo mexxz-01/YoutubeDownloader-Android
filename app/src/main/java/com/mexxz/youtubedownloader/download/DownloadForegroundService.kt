@@ -42,15 +42,11 @@ class DownloadForegroundService : Service() {
                     val progress = intent?.getIntExtra(EXTRA_PROGRESS, -1) ?: -1
                     val notification = buildProgressNotification(this, title, detail, activeCount, progress)
 
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(
-                            NOTIFICATION_ID,
-                            notification,
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                        )
-                    } else {
-                        startForeground(NOTIFICATION_ID, notification)
-                    }
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
                     isForegroundRunning.set(true)
                     acquireWakeLock()
                 }
@@ -187,11 +183,7 @@ class DownloadForegroundService : Service() {
                 putExtra(EXTRA_PROGRESS, progress)
             }
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
+                context.startForegroundService(intent)
             }.onFailure {
                 // Fallback to regular notification if foreground start is blocked by OS
                 runCatching {
