@@ -3,38 +3,58 @@ package com.mexxz.youtubedownloader.ui
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -48,6 +68,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,38 +78,196 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.mexxz.youtubedownloader.R
 import com.mexxz.youtubedownloader.core.AppSettings
+import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadStatus
 import com.mexxz.youtubedownloader.core.DownloadTask
+import com.mexxz.youtubedownloader.core.ThemeMode
+import com.mexxz.youtubedownloader.core.VideoDownloadOption
+import com.mexxz.youtubedownloader.core.VideoItem
+import com.mexxz.youtubedownloader.core.VideoQualityPreference
 import com.mexxz.youtubedownloader.ui.components.AuthSetupDialog
 import com.mexxz.youtubedownloader.ui.components.MultipleDownloadDialog
 import com.mexxz.youtubedownloader.ui.components.SettingsDialog
 import com.mexxz.youtubedownloader.ui.components.SingleDownloadDialog
 import com.mexxz.youtubedownloader.ui.components.WatermarkBadge
+import com.mexxz.youtubedownloader.ui.theme.AmberGoldBright
 import com.mexxz.youtubedownloader.ui.theme.CrimsonAccent
 import com.mexxz.youtubedownloader.ui.theme.ErrorRed
 import com.mexxz.youtubedownloader.ui.theme.SuccessGreen
 import com.mexxz.youtubedownloader.ui.theme.WarningAmber
 
 @Composable
+fun AnimatedBrandIcon(
+    size: Dp = 44.dp,
+    isActive: Boolean = false
+) {
+    val infinite = rememberInfiniteTransition(label = "brandIcon")
+    val orbitAngle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (isActive) 2200 else 7500,
+                easing = LinearEasing
+            )
+        ),
+        label = "orbitAngle"
+    )
+    val arrowBob by infinite.animateFloat(
+        initialValue = -1.8f,
+        targetValue = 2.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 950, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "arrowBob"
+    )
+    val glowAlpha by infinite.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glowAlpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF141720), Color(0xFF28221D))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val cx = w / 2f
+            val cy = h / 2f
+
+            // Ambient radial glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        AmberGoldBright.copy(alpha = glowAlpha),
+                        CrimsonAccent.copy(alpha = glowAlpha * 0.45f),
+                        Color.Transparent
+                    ),
+                    center = Offset(cx, cy),
+                    radius = w * 0.52f
+                ),
+                radius = w * 0.52f,
+                center = Offset(cx, cy)
+            )
+
+            // Smooth rotating orbital arc
+            val ringRadius = w * 0.36f
+            rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        listOf(AmberGoldBright, Color(0xFFF59E0B), AmberGoldBright)
+                    ),
+                    startAngle = -55f,
+                    sweepAngle = 275f,
+                    useCenter = false,
+                    topLeft = Offset(cx - ringRadius, cy - ringRadius),
+                    size = Size(ringRadius * 2f, ringRadius * 2f),
+                    style = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
+                )
+            }
+
+            // Crimson rounded media card
+            val cardW = w * 0.48f
+            val cardH = h * 0.36f
+            val cardTop = cy - cardH / 2f - h * 0.03f
+            drawRoundRect(
+                brush = Brush.linearGradient(listOf(CrimsonAccent, Color(0xFFC81038))),
+                topLeft = Offset(cx - cardW / 2f, cardTop),
+                size = Size(cardW, cardH),
+                cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
+            )
+
+            // Smooth bobbing white download arrow
+            val bobPx = arrowBob * (h / 44f)
+            val stemTop = cy - h * 0.12f + bobPx
+            val tipY = cy + h * 0.075f + bobPx
+            val strokePx = w * 0.068f
+
+            drawLine(
+                color = Color.White,
+                start = Offset(cx, stemTop),
+                end = Offset(cx, tipY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+            val wingY = cy - h * 0.015f + bobPx
+            val wingX = w * 0.115f
+            val chevron = Path().apply {
+                moveTo(cx - wingX, wingY)
+                lineTo(cx, tipY)
+                lineTo(cx + wingX, wingY)
+            }
+            drawPath(
+                path = chevron,
+                color = Color.White,
+                style = Stroke(
+                    width = strokePx,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+
+            // Amber base dock bar
+            val trayY = cy + h * 0.24f
+            drawLine(
+                color = AmberGoldBright,
+                start = Offset(cx - w * 0.15f, trayY),
+                end = Offset(cx + w * 0.15f, trayY),
+                strokeWidth = w * 0.058f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
 fun MainScreen(
     uiState: MainUiState,
     settings: AppSettings,
     tasks: List<DownloadTask>,
+    permissionHealth: PermissionHealth,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestStoragePermission: () -> Unit,
+    onRequestBatteryUnrestricted: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSubmitQuery: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -96,16 +275,16 @@ fun MainScreen(
     onDismissDialog: () -> Unit,
     onClearBanner: () -> Unit,
     onStartSingle: (
-        com.mexxz.youtubedownloader.core.VideoItem,
-        com.mexxz.youtubedownloader.core.VideoDownloadOption,
+        VideoItem,
+        VideoDownloadOption,
         String,
         Boolean,
         Boolean
     ) -> Unit,
     onStartMultiple: (
-        List<com.mexxz.youtubedownloader.core.VideoItem>,
-        com.mexxz.youtubedownloader.core.DownloadContainer,
-        com.mexxz.youtubedownloader.core.VideoQualityPreference,
+        List<VideoItem>,
+        DownloadContainer,
+        VideoQualityPreference,
         Boolean
     ) -> Unit,
     onCancelTask: (String) -> Unit,
@@ -114,7 +293,7 @@ fun MainScreen(
     onClearFinished: () -> Unit,
     onOpenFile: (DownloadTask) -> Unit,
     onShareFile: (DownloadTask) -> Unit,
-    onThemeChange: (com.mexxz.youtubedownloader.core.ThemeMode) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
     onParallelChange: (Int) -> Unit,
     onTemplateChange: (String) -> Unit,
     onSkipExistingChange: (Boolean) -> Unit,
@@ -123,274 +302,365 @@ fun MainScreen(
     onSaveAuthCookies: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val hasActiveDownload = tasks.any {
+        it.status == DownloadStatus.STARTED || it.status == DownloadStatus.MUXING
+    }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF14161D), Color(0xFF28221D))
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                                contentDescription = "YoutubeDownloader Logo",
-                                modifier = Modifier.size(46.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "YoutubeDownloader",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "designed and madeby mexxz",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = onOpenAuth) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountCircle,
-                                contentDescription = "YouTube Auth",
-                                tint = if (settings.authCookies.isNotBlank()) {
-                                    SuccessGreen
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Settings",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                tonalElevation = 3.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WatermarkBadge()
-                }
-            }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Aesthetic studio ambient glow behind content
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(CrimsonAccent.copy(alpha = 0.09f), Color.Transparent),
+                    center = Offset(size.width * 0.14f, size.height * 0.10f),
+                    radius = size.width * 0.72f
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.14f, size.height * 0.10f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(AmberGoldBright.copy(alpha = 0.08f), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.34f),
+                    radius = size.width * 0.75f
+                ),
+                radius = size.width * 0.75f,
+                center = Offset(size.width * 0.88f, size.height * 0.34f)
+            )
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Spacer(Modifier.height(4.dp))
 
-            // Query input card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = uiState.query,
-                        onValueChange = onQueryChange,
-                        placeholder = {
-                            Text("Paste YouTube URL, playlist, @channel, or search...")
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            if (uiState.query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
-                                    Icon(Icons.Rounded.Clear, contentDescription = "Clear")
-                                }
-                            }
-                        },
-                        maxLines = 4,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSubmitQuery() }),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-                                if (!clipText.isNullOrBlank()) {
-                                    onQueryChange(clipText.trim())
-                                }
-                            },
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste")
-                        }
-
-                        Button(
-                            onClick = onSubmitQuery,
-                            enabled = !uiState.isResolving,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                        ) {
-                            if (uiState.isResolving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Resolving...", fontWeight = FontWeight.SemiBold)
-                            } else {
-                                Text("Fetch & Download", fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Error or status banner
-            AnimatedVisibility(visible = uiState.errorMessage != null || uiState.statusBanner != null) {
-                val isError = uiState.errorMessage != null
-                val msg = uiState.errorMessage ?: uiState.statusBanner.orEmpty()
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isError) ErrorRed.copy(alpha = 0.14f) else SuccessGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isError) ErrorRed.copy(alpha = 0.4f) else SuccessGreen.copy(alpha = 0.4f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                    tonalElevation = 2.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .displayCutoutPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AnimatedBrandIcon(
+                                size = 46.dp,
+                                isActive = hasActiveDownload || uiState.isResolving
+                            )
+                            Column {
+                                Text(
+                                    text = "YoutubeDownloader",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.2.sp
+                                    )
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "MADE BY MEXXZ",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.9.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Favorite,
+                                        contentDescription = null,
+                                        tint = CrimsonAccent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(
+                                onClick = onOpenAuth,
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = "YouTube Auth",
+                                    tint = if (settings.authCookies.isNotBlank()) {
+                                        SuccessGreen
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            IconButton(
+                                onClick = onOpenSettings,
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    tonalElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isError) ErrorRed else SuccessGreen,
-                            modifier = Modifier.weight(1f)
+                            text = "0/Download/ytdownlodeder",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        IconButton(onClick = onClearBanner, modifier = Modifier.size(28.dp)) {
-                            Icon(
-                                Icons.Rounded.Clear,
-                                contentDescription = "Dismiss",
-                                modifier = Modifier.size(16.dp),
-                                tint = if (isError) ErrorRed else SuccessGreen
+                        WatermarkBadge()
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Spacer(Modifier.height(2.dp))
+
+                // Interactive Permissions Setup Card (collapses once all 3 granted)
+                AnimatedVisibility(
+                    visible = !permissionHealth.allGranted,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    PermissionSetupCard(
+                        health = permissionHealth,
+                        onNotificationsClick = onRequestNotificationPermission,
+                        onStorageClick = onRequestStoragePermission,
+                        onBatteryClick = onRequestBatteryUnrestricted
+                    )
+                }
+
+                // Elevated Query Card
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
+                                CrimsonAccent.copy(alpha = 0.26f)
+                            )
+                        )
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(14.dp)
+                            .animateContentSize(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.query,
+                            onValueChange = onQueryChange,
+                            placeholder = {
+                                Text("Paste YouTube URL, playlist, @channel, or search...")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            trailingIcon = {
+                                if (uiState.query.isNotEmpty()) {
+                                    IconButton(onClick = { onQueryChange("") }) {
+                                        Icon(Icons.Rounded.Clear, contentDescription = "Clear")
+                                    }
+                                }
+                            },
+                            maxLines = 4,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onSubmitQuery() }),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                                    if (!clipText.isNullOrBlank()) {
+                                        onQueryChange(clipText.trim())
+                                    }
+                                },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste")
+                            }
+
+                            Button(
+                                onClick = onSubmitQuery,
+                                enabled = !uiState.isResolving,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                if (uiState.isResolving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Fetching...", fontWeight = FontWeight.Bold)
+                                } else {
+                                    Text("Fetch & Download", fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Error or status banner
+                AnimatedVisibility(
+                    visible = uiState.errorMessage != null || uiState.statusBanner != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    val isError = uiState.errorMessage != null
+                    val msg = uiState.errorMessage ?: uiState.statusBanner.orEmpty()
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isError) ErrorRed.copy(alpha = 0.14f) else SuccessGreen.copy(alpha = 0.14f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isError) ErrorRed.copy(alpha = 0.4f) else SuccessGreen.copy(alpha = 0.4f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isError) ErrorRed else SuccessGreen,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onClearBanner, modifier = Modifier.size(28.dp)) {
+                                Icon(
+                                    Icons.Rounded.Clear,
+                                    contentDescription = "Dismiss",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isError) ErrorRed else SuccessGreen
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Queue Header
+                if (tasks.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Downloads (${tasks.size})",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                        if (tasks.any {
+                                it.status == DownloadStatus.COMPLETED ||
+                                    it.status == DownloadStatus.FAILED ||
+                                    it.status == DownloadStatus.CANCELED
+                            }
+                        ) {
+                            TextButton(onClick = onClearFinished) {
+                                Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Clear finished")
+                            }
+                        }
+                    }
+                }
+
+                // Download Queue or Aesthetic Empty Card
+                if (tasks.isEmpty()) {
+                    EmptyDashboardCard(modifier = Modifier.weight(1f))
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(tasks, key = { it.id }) { task ->
+                            DownloadTaskCard(
+                                task = task,
+                                onCancel = { onCancelTask(task.id) },
+                                onRetry = { onRetryTask(task.id) },
+                                onRemove = { onRemoveTask(task.id) },
+                                onOpen = { onOpenFile(task) },
+                                onShare = { onShareFile(task) }
                             )
                         }
-                    }
-                }
-            }
-
-            // Queue Header
-            if (tasks.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Downloads (${tasks.size})",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    if (tasks.any {
-                            it.status == DownloadStatus.COMPLETED ||
-                                it.status == DownloadStatus.FAILED ||
-                                it.status == DownloadStatus.CANCELED
-                        }
-                    ) {
-                        TextButton(onClick = onClearFinished) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Clear finished")
-                        }
-                    }
-                }
-            }
-
-            // Download Queue or Empty Guide
-            if (tasks.isEmpty()) {
-                EmptyDashboardCard(modifier = Modifier.weight(1f))
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(tasks, key = { it.id }) { task ->
-                        DownloadTaskCard(
-                            task = task,
-                            onCancel = { onCancelTask(task.id) },
-                            onRetry = { onRetryTask(task.id) },
-                            onRemove = { onRemoveTask(task.id) },
-                            onOpen = { onOpenFile(task) },
-                            onShare = { onShareFile(task) }
-                        )
                     }
                 }
             }
@@ -431,49 +701,135 @@ fun MainScreen(
 }
 
 @Composable
+private fun PermissionSetupCard(
+    health: PermissionHealth,
+    onNotificationsClick: () -> Unit,
+    onStorageClick: () -> Unit,
+    onBatteryClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Background & Storage Permissions",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Enable these so downloads run nonstop in the background, appear in your notification panel, and save to 0/Download/ytdownlodeder.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PermissionChip(
+                    label = "Notifications",
+                    granted = health.notificationsGranted,
+                    icon = Icons.Rounded.NotificationsActive,
+                    onClick = onNotificationsClick
+                )
+                PermissionChip(
+                    label = "Storage",
+                    granted = health.storageGranted,
+                    icon = Icons.Rounded.Folder,
+                    onClick = onStorageClick
+                )
+                PermissionChip(
+                    label = "Unrestricted Battery",
+                    granted = health.batteryUnrestricted,
+                    icon = Icons.Rounded.BatteryChargingFull,
+                    onClick = onBatteryClick
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionChip(
+    label: String,
+    granted: Boolean,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (granted) SuccessGreen.copy(alpha = 0.14f) else CrimsonAccent.copy(alpha = 0.15f),
+        border = BorderStroke(
+            1.dp,
+            if (granted) SuccessGreen.copy(alpha = 0.45f) else CrimsonAccent.copy(alpha = 0.50f)
+        ),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = if (granted) Icons.Rounded.CheckCircle else icon,
+                contentDescription = null,
+                tint = if (granted) SuccessGreen else CrimsonAccent,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (granted) "$label ✓" else "Allow $label",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (granted) SuccessGreen else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
 private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
         Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(CrimsonAccent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = null,
-                        tint = CrimsonAccent,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                AnimatedBrandIcon(size = 72.dp, isActive = false)
                 Text(
                     text = "Ready to Download",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
                 )
                 Text(
-                    text = "Paste a video link, Shorts URL, playlist, @channel, or type keywords to search. You can also share links directly from the YouTube app.",
+                    text = "Paste a video link, Shorts URL, playlist, @channel, or search keywords. Downloads run in the background with live notification progress and save straight to 0/Download/ytdownlodeder.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     InfoPill("MP4 / WEBM")
                     InfoPill("M4A / OPUS")
+                    InfoPill("Background Service")
                     InfoPill("Android 9+")
                 }
             }
@@ -485,12 +841,12 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
 private fun InfoPill(text: String) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
@@ -514,10 +870,19 @@ private fun DownloadTaskCard(
         DownloadStatus.ENQUEUED -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = task.progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "downloadProgress"
+    )
+
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+        modifier = Modifier.animateContentSize()
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -529,8 +894,8 @@ private fun DownloadTaskCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 96.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(width = 100.dp, height = 58.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     AsyncImage(
@@ -540,8 +905,8 @@ private fun DownloadTaskCard(
                         modifier = Modifier.fillMaxSize()
                     )
                     Surface(
-                        color = Color.Black.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(4.dp),
+                        color = Color.Black.copy(alpha = 0.75f),
+                        shape = RoundedCornerShape(5.dp),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp)
@@ -550,7 +915,7 @@ private fun DownloadTaskCard(
                             text = task.video.formattedDuration,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
                     }
                 }
@@ -558,7 +923,7 @@ private fun DownloadTaskCard(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = task.video.title,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -570,7 +935,7 @@ private fun DownloadTaskCard(
                     )
                     Text(
                         text = task.errorMessage ?: task.statusDetail,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = statusColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -583,7 +948,7 @@ private fun DownloadTaskCard(
                 task.status == DownloadStatus.ENQUEUED
             ) {
                 LinearProgressIndicator(
-                    progress = { task.progress.coerceIn(0f, 1f) },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

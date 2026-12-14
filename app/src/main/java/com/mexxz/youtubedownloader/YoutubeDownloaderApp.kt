@@ -27,7 +27,7 @@ class YoutubeDownloaderApp : Application() {
         downloader = OkHttpNewPipeDownloader { settingsRepository.settings.value.authCookies }
         NewPipe.init(downloader, Localization.DEFAULT)
 
-        createNotificationChannel()
+        createNotificationChannels()
         downloadManager = DownloadManager(
             context = this,
             settingsRepository = settingsRepository,
@@ -35,9 +35,11 @@ class YoutubeDownloaderApp : Application() {
         )
     }
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+
+            val progressChannel = NotificationChannel(
                 DOWNLOAD_CHANNEL_ID,
                 getString(R.string.download_channel_name),
                 NotificationManager.IMPORTANCE_LOW
@@ -45,12 +47,22 @@ class YoutubeDownloaderApp : Application() {
                 description = getString(R.string.download_channel_desc)
                 setShowBadge(false)
             }
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.createNotificationChannel(channel)
+
+            val completedChannel = NotificationChannel(
+                COMPLETED_CHANNEL_ID,
+                getString(R.string.completed_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = getString(R.string.completed_channel_desc)
+            }
+
+            nm.createNotificationChannel(progressChannel)
+            nm.createNotificationChannel(completedChannel)
         }
     }
 
     companion object {
         const val DOWNLOAD_CHANNEL_ID = "ytdl_downloads"
+        const val COMPLETED_CHANNEL_ID = "ytdl_completed"
     }
 }

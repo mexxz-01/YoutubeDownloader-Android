@@ -8,19 +8,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.mexxz.youtubedownloader.core.ThemeMode
 
-// Inspired by YoutubeDownloader's #343838 charcoal & #F9A825 amber palette with crimson highlights
 val AmberGold = Color(0xFFF9A825)
 val AmberGoldBright = Color(0xFFFBBF24)
 val CrimsonAccent = Color(0xFFFF3358)
-val CharcoalSurface = Color(0xFF1E2025)
-val CharcoalCard = Color(0xFF282B32)
-val CharcoalBg = Color(0xFF131519)
+val CharcoalSurface = Color(0xFF161922)
+val CharcoalCard = Color(0xFF1E222E)
+val CharcoalBg = Color(0xFF0D0F14)
 val SuccessGreen = Color(0xFF22C55E)
 val WarningAmber = Color(0xFFF59E0B)
 val ErrorRed = Color(0xFFEF4444)
 
 private val DarkColors = darkColorScheme(
-    primary = AmberGold,
+    primary = AmberGoldBright,
     onPrimary = Color(0xFF1C1600),
     primaryContainer = Color(0xFF473300),
     onPrimaryContainer = Color(0xFFFFDF8E),
@@ -30,12 +29,12 @@ private val DarkColors = darkColorScheme(
     onSecondaryContainer = Color(0xFFFFD9DF),
     tertiary = Color(0xFF60A5FA),
     background = CharcoalBg,
-    onBackground = Color(0xFFF3F4F6),
+    onBackground = Color(0xFFF8FAFC),
     surface = CharcoalSurface,
-    onSurface = Color(0xFFF3F4F6),
+    onSurface = Color(0xFFF8FAFC),
     surfaceVariant = CharcoalCard,
-    onSurfaceVariant = Color(0xFFB3B8C4),
-    outline = Color(0xFF3E434E)
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF2D3343)
 )
 
 private val LightColors = lightColorScheme(
@@ -48,13 +47,13 @@ private val LightColors = lightColorScheme(
     secondaryContainer = Color(0xFFFFE4E6),
     onSecondaryContainer = Color(0xFF4C0519),
     tertiary = Color(0xFF2563EB),
-    background = Color(0xFFF5F6F8),
-    onBackground = Color(0xFF111827),
+    background = Color(0xFFF4F6FA),
+    onBackground = Color(0xFF0F172A),
     surface = Color.White,
-    onSurface = Color(0xFF111827),
-    surfaceVariant = Color(0xFFEAECEF),
-    onSurfaceVariant = Color(0xFF4B5563),
-    outline = Color(0xFFD1D5DB)
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE8ECF4),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFFCBD5E1)
 )
 
 @Composable

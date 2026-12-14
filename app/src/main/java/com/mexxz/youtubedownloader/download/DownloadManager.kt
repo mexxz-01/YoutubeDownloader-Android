@@ -68,6 +68,27 @@ class DownloadManager(
         dispatchQueue()
     }
 
+    fun cancelAll() {
+        val ids = _tasks.value
+            .filter {
+                it.status == DownloadStatus.ENQUEUED ||
+                    it.status == DownloadStatus.STARTED ||
+                    it.status == DownloadStatus.MUXING
+            }
+            .map { it.id }
+        ids.forEach { id ->
+            activeJobs.remove(id)?.cancel()
+            updateTask(id) {
+                it.copy(
+                    status = DownloadStatus.CANCELED,
+                    statusDetail = "Canceled",
+                    errorMessage = null
+                )
+            }
+        }
+        syncForegroundNotification()
+    }
+
     fun retry(taskId: String) {
         val current = _tasks.value.firstOrNull { it.id == taskId } ?: return
         if (current.status == DownloadStatus.STARTED || current.status == DownloadStatus.MUXING) return
@@ -326,6 +347,15 @@ class DownloadManager(
                     errorMessage = null
                 )
             }
+            DownloadForegroundService.notifyFinished(
+                context = context,
+                taskId = taskId,
+                title = initialTask.video.title,
+                success = true,
+                detail = "Saved to ${saved.displayPath}",
+                uriString = saved.uri.toString(),
+                mimeType = finalContainer.mimeType
+            )
         } catch (_: CancellationException) {
             updateTask(taskId) {
                 it.copy(
@@ -341,10 +371,19 @@ class DownloadManager(
                     errorMessage = t.message ?: "Download failed"
                 )
             }
+            DownloadForegroundService.notifyFinished(
+                context = context,
+                taskId = taskId,
+                title = _tasks.value.firstOrNull { it.id == taskId }?.video?.title ?: "Download",
+                success = false,
+                detail = t.message ?: "Download failed",
+                uriString = null,
+                mimeType = "*/*"
+            )
         } finally {
             activeJobs.remove(taskId)
             runCatching { tempDir.deleteRecursively() }
-            syncForegroundNotification()
+            syncForegroundNotification(force = true)
             dispatchQueue()
         }
     }
@@ -461,13 +500,23 @@ class DownloadManager(
         }
     }
 
+    private var lastNotificationTick = 0L
+
     private fun updateTask(taskId: String, transform: (DownloadTask) -> DownloadTask) {
         _tasks.update { list ->
             list.map { if (it.id == taskId) transform(it) else it }
         }
+        val now = System.currentTimeMillis()
+        if (now - lastNotificationTick >= 600L) {
+            syncForegroundNotification(force = false)
+        }
     }
 
-    private fun syncForegroundNotification() {
+    private fun syncForegroundNotification(force: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastNotificationTick < 600L) return
+        lastNotificationTick = now
+
         val active = _tasks.value.filter {
             it.status == DownloadStatus.STARTED || it.status == DownloadStatus.MUXING
         }
@@ -480,6 +529,7 @@ class DownloadManager(
                 context = context,
                 activeCount = active.size,
                 title = lead.video.title,
+                detail = lead.statusDetail,
                 progress = pct
             )
         }

@@ -213,6 +213,7 @@ object VideoDownloadResolver {
         return !codec.startsWith("av01")
     }
 
+    @Suppress("DEPRECATION")
     private fun VideoStream.toStreamSource(): StreamSource {
         val parsedHeight = parseHeight(resolution)
         val len = itagItem?.contentLength ?: -1L

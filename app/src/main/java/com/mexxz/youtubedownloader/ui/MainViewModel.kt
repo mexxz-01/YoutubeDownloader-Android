@@ -30,6 +30,15 @@ sealed interface ActiveDialog {
     data object AuthSetup : ActiveDialog
 }
 
+data class PermissionHealth(
+    val notificationsGranted: Boolean = true,
+    val storageGranted: Boolean = true,
+    val batteryUnrestricted: Boolean = true
+) {
+    val allGranted: Boolean
+        get() = notificationsGranted && storageGranted && batteryUnrestricted
+}
+
 data class MainUiState(
     val query: String = "",
     val isResolving: Boolean = false,

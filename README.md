@@ -5,27 +5,28 @@
 <br />
 <br />
 
-<img src="docs/icon.png" alt="YoutubeDownloader App Icon" width="110" />
+<img src="docs/icon.png" alt="YoutubeDownloader App Icon" width="112" />
 
 # YoutubeDownloader — Android Edition
 
-**Fast, clean, Material 3 YouTube video, playlist, channel & audio downloader for Android 9+ (API 28+)**  
-*Ported and crafted for mobile from the desktop YoutubeDownloader workflow.*
+**Fast, full-screen, Material 3 YouTube video, playlist, channel & audio downloader for Android 9+ (API 28+)**  
+*Animated UI, live notification panel progress, unrestricted background downloads, and direct `0/Download/ytdownlodeder` storage.*
 
 <p>
+  <img src="https://img.shields.io/badge/Version-1.1.0-FBBF24?style=for-the-badge" alt="Version 1.1.0" />
   <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 9+" />
   <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Made%20By-mexxz-F9A825?style=for-the-badge" alt="designed and madeby mexxz" />
+  <img src="https://img.shields.io/badge/MADE%20BY-MEXXZ%20%E2%9D%A4%EF%B8%8F-FF3358?style=for-the-badge" alt="MADE BY MEXXZ ❤️" />
 </p>
 
 <p>
   <a href="https://github.com/mexxz-01/YoutubeDownloader-Android/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Signed%20APK%20v1.0.0-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+    <img src="https://img.shields.io/badge/Download-Signed%20APK%20v1.1.0-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
-> **`designed and madeby mexxz`**
+> ### **`MADE BY MEXXZ ❤️`**
 
 </div>
 
@@ -35,30 +36,25 @@
 
 | Feature | Details |
 | :--- | :--- |
-| 🎯 **Flexible Input** | Paste single video links, Shorts, Playlists, Channels (`@handle`), plain search keywords, or multi-line batch queries |
-| 📲 **Android Share Sheet** | Tap **Share → YoutubeDownloader** directly inside the YouTube app or mobile browser |
-| 🎞️ **Adaptive & Muxed Formats** | Download **MP4** (`H.264 + AAC`), **WEBM** (`VP9 + Opus`), **M4A** audio, or **WEBM/Opus** audio |
-| ⚙️ **Built-in Native Muxer** | Uses Android's native `MediaExtractor` + `MediaMuxer` (API 28+) to merge HD/4K adaptive video + audio on-device with zero bloated binaries |
-| 📋 **Playlist & Batch Selection** | Select/deselect individual items from playlists, channels, or search results and apply a preferred container + max quality cap |
-| 🔔 **Background Queue** | Configurable parallel download limit (`1–5`), live progress notification via Foreground Service, pause/cancel/retry, and instant Open/Share |
-| 🏷️ **Templates & Subtitles** | Customizable filename templates (`$title`, `$author`, `$id`, `$uploadDate`, `$numc`), duplicate skipping, and optional subtitle sidecars |
-| 🔐 **Optional YouTube Auth** | Built-in WebView cookie session manager for age-restricted or member-only media |
-| 🎨 **Material 3 Theme** | Charcoal & Amber Gold dark/light/system themes with a custom adaptive vector icon and persistent `designed and madeby mexxz` watermark |
+| 🖥️ **Immersive Fullscreen UI** | Automatically hides the top status/notification bar on launch (`shortEdges` cutout support) with smooth ambient glow & spring animations |
+| 🌀 **Animated & Smooth Icon** | Custom 60fps animated vector/canvas emblem inside the app plus an `AnimatedVectorDrawable` splash icon on Android 12+ |
+| 🔔 **Live Notification Panel Progress** | Requests notification permission and displays real-time `%`, byte progress, Cancel action, and completion tap-to-open alerts |
+| 🔋 **Unrestricted Background Downloads** | Requests `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + holds a foreground `PARTIAL_WAKE_LOCK` so long downloads never pause in the background |
+| 📁 **Direct `0/Download/ytdownlodeder` Storage** | Requests storage permissions and saves directly to `0/Download/ytdownlodeder` on Android 9 through Android 15+ |
+| 🎯 **Flexible Input & Share Sheet** | Video links, Shorts, Playlists, `@channel`, search keywords, multi-line batch queries, and **Share → YoutubeDownloader** |
+| 🎞️ **Adaptive & Muxed Formats** | **MP4** (`H.264 + AAC`), **WEBM** (`VP9 + Opus`), **M4A**, and **WEBM/Opus** audio with native `MediaExtractor` + `MediaMuxer` |
+| 📋 **Batch Queue & Settings** | Select items from playlists/channels, configure parallel downloads (`1–5`), filename templates (`$title`, `$author`, `$id`, `$uploadDate`, `$numc`), subtitles, and optional WebView YouTube Auth |
 
 ---
 
-## 📱 Compatibility & Storage
+## 📱 Compatibility & Permissions
 
 - **Minimum Android Version:** **Android 9.0 Pie (API 28)** through **Android 15+ (API 35+)**
-- **Output Directory:** `Downloads/YoutubeDownloader/`
-  - **Android 10+ (API 29+):** Saved natively via `MediaStore.Downloads` (no legacy storage permission required)
-  - **Android 9 (API 28):** Saved directly to public `Downloads/YoutubeDownloader` and indexed via `MediaScannerConnection`
-
----
-
-## 🎨 Custom App Icon
-
-Designed specifically for this release using a dark studio squircle (`#12141B` → `#28221D`), amber orbital ring (`#FBBF24`), crimson media badge (`#FF3358`), and white download chevron — packaged both as an Android Adaptive Vector Icon (`mipmap-anydpi-v26`) and high-resolution raster assets (`docs/icon.png`).
+- **Output Path:** `0/Download/ytdownlodeder`
+- **Requested Permissions:**
+  - **Notifications (`POST_NOTIFICATIONS`):** Live background progress & completion alerts in the notification panel
+  - **Storage (`WRITE_EXTERNAL_STORAGE` / `READ_MEDIA_VIDEO` & `READ_MEDIA_AUDIO`):** Saving media cleanly into `0/Download/ytdownlodeder`
+  - **Unrestricted Battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`):** Prevents Android Doze from killing continuous background downloads
 
 ---
 
@@ -66,7 +62,7 @@ Designed specifically for this release using a dark studio squircle (`#12141B` �
 
 1. Download the latest signed APK from [**Releases**](https://github.com/mexxz-01/YoutubeDownloader-Android/releases/latest).
 2. Open the `.apk` file on your Android 9+ device and allow **Install unknown apps** if prompted.
-3. Grant notification permission (Android 13+) or storage permission (Android 9) when requested.
+3. Allow **Notifications**, **Storage**, and **Unrestricted Battery** when prompted (or via the quick setup pills inside the app).
 
 ---
 
@@ -85,17 +81,17 @@ The signed APK is generated at:
 
 ## 🧩 Tech Stack
 
-- **Language & UI:** Kotlin, Jetpack Compose, Material 3, Coil
-- **Extraction:** NewPipeExtractor (`v0.27.1`) + OkHttp 4
-- **Media Processing:** Native Android `MediaExtractor` & `MediaMuxer` + `MediaStore`
+- **Language & UI:** Kotlin, Jetpack Compose, Material 3, AnimatedVectorDrawable, Coil
+- **Extraction & Networking:** NewPipeExtractor (`v0.27.1`) + OkHttp 4
+- **Media & Background:** `MediaExtractor`, `MediaMuxer`, `MediaStore`, Foreground Service + `WakeLock`
 - **Minimum SDK:** `28` (Android 9.0) · **Target SDK:** `35` · **Compile SDK:** `36`
 
 ---
 
 <div align="center">
 
-### `designed and madeby mexxz`
+### `MADE BY MEXXZ ❤️`
 
-`#Android` `#AndroidApp` `#Android9Plus` `#YouTubeDownloader` `#VideoDownloader` `#AudioDownloader` `#Kotlin` `#JetpackCompose` `#Material3` `#OpenSource` `#NewPipeExtractor` `#MobileApp` `#APK` `#mexxz`
+`#Android` `#AndroidApp` `#Android9Plus` `#YouTubeDownloader` `#VideoDownloader` `#AudioDownloader` `#Kotlin` `#JetpackCompose` `#Material3` `#FullScreen` `#BackgroundDownload` `#OpenSource` `#NewPipeExtractor` `#APK` `#MEXXZ`
 
 </div>

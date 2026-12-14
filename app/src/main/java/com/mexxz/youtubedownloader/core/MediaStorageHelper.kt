@@ -18,7 +18,7 @@ data class SavedMediaResult(
 )
 
 object MediaStorageHelper {
-    private const val SUBFOLDER = "YoutubeDownloader"
+    private const val SUBFOLDER = "ytdownlodeder"
 
     fun existsInDownloads(context: Context, fileName: String): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
