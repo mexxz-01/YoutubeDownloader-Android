@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import com.mexxz.youtubedownloader.core.CrashReporter
 import com.mexxz.youtubedownloader.core.HistoryRepository
 import com.mexxz.youtubedownloader.core.OkHttpNewPipeDownloader
 import com.mexxz.youtubedownloader.core.SettingsRepository
@@ -27,6 +28,7 @@ class YoutubeDownloaderApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this)
         settingsRepository = SettingsRepository(this)
         historyRepository = HistoryRepository(this)
         downloader = OkHttpNewPipeDownloader { settingsRepository.settings.value.authCookies }

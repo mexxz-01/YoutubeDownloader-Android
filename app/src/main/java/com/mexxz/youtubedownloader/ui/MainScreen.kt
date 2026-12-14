@@ -107,6 +107,7 @@ import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
 import com.mexxz.youtubedownloader.core.formatBytes
 import com.mexxz.youtubedownloader.ui.components.AuthSetupDialog
+import com.mexxz.youtubedownloader.ui.components.CrashReportDialog
 import com.mexxz.youtubedownloader.ui.components.ForceUpdateDialog
 import com.mexxz.youtubedownloader.ui.components.MultipleDownloadDialog
 import com.mexxz.youtubedownloader.ui.components.SettingsDialog
@@ -187,6 +188,9 @@ fun MainScreen(
     onMetadataChange: (Boolean) -> Unit,
     onSaveAuthCookies: (String) -> Unit,
     onCheckForUpdates: () -> Unit,
+    onReportBug: () -> Unit,
+    onSendCrashReport: () -> Unit,
+    onDismissCrashReport: () -> Unit,
     onForceUpdateNow: () -> Unit,
     onExitApp: () -> Unit
 ) {
@@ -717,7 +721,8 @@ fun MainScreen(
             onSubtitlesChange = onSubtitlesChange,
             onMetadataChange = onMetadataChange,
             onOpenAuth = onOpenAuth,
-            onCheckForUpdates = onCheckForUpdates
+            onCheckForUpdates = onCheckForUpdates,
+            onReportBug = onReportBug
         )
         ActiveDialog.AuthSetup -> AuthSetupDialog(
             currentCookies = settings.authCookies,
@@ -732,6 +737,12 @@ fun MainScreen(
             state = uiState.forceUpdate,
             onUpdateNow = onForceUpdateNow,
             onExitApp = onExitApp
+        )
+    } else if (uiState.pendingCrashReport != null) {
+        CrashReportDialog(
+            report = uiState.pendingCrashReport,
+            onSendEmail = onSendCrashReport,
+            onDismiss = onDismissCrashReport
         )
     }
 }

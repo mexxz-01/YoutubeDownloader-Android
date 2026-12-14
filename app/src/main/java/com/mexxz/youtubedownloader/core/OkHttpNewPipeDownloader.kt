@@ -20,11 +20,11 @@ class OkHttpNewPipeDownloader(
     val client: OkHttpClient = OkHttpClient.Builder()
         .dispatcher(
             Dispatcher().apply {
-                maxRequests = 64
-                maxRequestsPerHost = 24
+                maxRequests = 128
+                maxRequestsPerHost = 64
             }
         )
-        .connectionPool(ConnectionPool(24, 5, TimeUnit.MINUTES))
+        .connectionPool(ConnectionPool(48, 5, TimeUnit.MINUTES))
         .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

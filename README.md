@@ -13,7 +13,7 @@
 *Multi-thread chunk downloader, 100% Liquid Glass theme, Built-in MX-Style Player, and direct `0/Download/ytdownlodeder` storage.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-1.6.0-38BDF8?style=for-the-badge" alt="Version 1.6.0" />
+  <img src="https://img.shields.io/badge/Version-1.6.1-38BDF8?style=for-the-badge" alt="Version 1.6.1" />
   <img src="https://img.shields.io/badge/Android-13%2B%20(API%2033%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 13+" />
   <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/mexxz-01/YoutubeDownloader-Android/releases/latest">
-    <img src="https://img.shields.io/badge/Download-YoutubeDownloader--v1.6.0--By--Mexxz.apk-FF2E54?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+    <img src="https://img.shields.io/badge/Download-YoutubeDownloader--v1.6.1--By--Mexxz.apk-FF2E54?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
@@ -36,7 +36,8 @@
 
 | Feature | Details |
 | :--- | :--- |
-| ⚡ **Multi-Thread Parallel Speed** | 4–6 concurrent HTTP Range chunk streams + simultaneous Video/Audio downloads with tuned HTTP/2 `OkHttp` connection pool for full-bandwidth speed |
+| ⚡ **16-Thread Parallel Speed** | **16 concurrent HTTP Range chunk threads per stream** + simultaneous Video/Audio downloads with tuned HTTP/2 `OkHttp` connection pool for maximum bandwidth |
+| 🐞 **Crash Detector & Bug Reporter** | Automatically captures uncaught crashes with exact timestamp, device specs, & stack trace, plus **Settings → Report a Bug** (attaches device details to `mehfoozalamx01@gmail.com` with blank email body) |
 | 🎬 **4K (`2160p60`) & 2K (`1440p60`)** | Full support for `2160p60`, `1440p60`, `1080p60`, `720p60`, and audio (`M4A` / `OPUS`) with AV1/H.264/VP9 muxing |
 | 🧊 **100% Pure Liquid Glass UI** | Selectable **System**, **Dark**, **Light**, and **Liquid Glass** (native Android 13+ GPU `RenderEffect` refraction) themes |
 | 🎞️ **Built-in MX-Style Video Player** | Fullscreen Media3 ExoPlayer with swipe brightness/volume gestures, double-tap ±10s seek, playback speed (`0.5x–2.0x`), Fit/Zoom/Stretch modes & lock controls |
@@ -77,7 +78,7 @@ cd YoutubeDownloader-Android
 ```
 
 The signed APK is generated at:
-`app/build/outputs/apk/release/YoutubeDownloader-v1.6.0-By-Mexxz.apk`
+`app/build/outputs/apk/release/YoutubeDownloader-v1.6.1-By-Mexxz.apk`
 
 ---
 

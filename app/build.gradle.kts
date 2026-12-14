@@ -21,8 +21,8 @@ android {
         applicationId = "com.mexxz.youtubedownloader"
         minSdk = 33 // Android 13+ (API 33+)
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.6.0"
+        versionCode = 12
+        versionName = "1.6.1"
 
         vectorDrawables {
             useSupportLibrary = true

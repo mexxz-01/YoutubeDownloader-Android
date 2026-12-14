@@ -7,6 +7,8 @@ import com.mexxz.youtubedownloader.YoutubeDownloaderApp
 import com.mexxz.youtubedownloader.core.AppSettings
 import com.mexxz.youtubedownloader.core.AppUpdateInfo
 import com.mexxz.youtubedownloader.core.AppUpdater
+import com.mexxz.youtubedownloader.core.CrashReport
+import com.mexxz.youtubedownloader.core.CrashReporter
 import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadTask
 import com.mexxz.youtubedownloader.core.FileNameTemplate
@@ -63,7 +65,8 @@ data class MainUiState(
     val errorMessage: String? = null,
     val activeDialog: ActiveDialog? = null,
     val activePlayerTask: DownloadTask? = null,
-    val forceUpdate: ForceUpdateState = ForceUpdateState()
+    val forceUpdate: ForceUpdateState = ForceUpdateState(),
+    val pendingCrashReport: CrashReport? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -77,7 +80,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val tasks: StateFlow<List<DownloadTask>> = downloadManager.tasks
     val history: StateFlow<List<HistoryItem>> = historyRepo.history
 
-    private val _uiState = MutableStateFlow(MainUiState())
+    private val _uiState = MutableStateFlow(
+        MainUiState(pendingCrashReport = CrashReporter.getPendingCrash(application))
+    )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
@@ -242,6 +247,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.isResolving) return
 
         viewModelScope.launch {
+            CrashReporter.logBreadcrumb("QUERY", "Resolving: ${raw.take(80)}")
             _uiState.update { it.copy(isResolving = true, errorMessage = null, statusBanner = null) }
             runCatching {
                 val result = QueryResolver.resolve(raw)
@@ -258,8 +264,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ActiveDialog.MultipleSetup(result)
                 }
             }.onSuccess { dialog ->
+                CrashReporter.logBreadcrumb("QUERY", "Resolved ${raw.take(40)}")
                 _uiState.update { it.copy(isResolving = false, activeDialog = dialog) }
             }.onFailure { err ->
+                CrashReporter.logBreadcrumb("QUERY_ERR", "${err::class.java.simpleName}: ${err.message}")
                 _uiState.update {
                     it.copy(
                         isResolving = false,
@@ -457,6 +465,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 activeDialog = null,
                 statusBanner = if (cookies.isBlank()) "YouTube cookies cleared" else "YouTube cookies saved"
+            )
+        }
+    }
+
+    fun sendPendingCrashReport() {
+        val report = _uiState.value.pendingCrashReport ?: return
+        val launched = CrashReporter.sendCrashEmailIntent(app, report)
+        CrashReporter.clearPendingCrash(app)
+        _uiState.update {
+            it.copy(
+                pendingCrashReport = null,
+                statusBanner = if (launched) {
+                    "Email prepared for ${CrashReporter.DEVELOPER_EMAIL}"
+                } else {
+                    null
+                },
+                errorMessage = if (!launched) {
+                    "No email app found. Copy the crash log from details or install Gmail."
+                } else {
+                    it.errorMessage
+                }
+            )
+        }
+    }
+
+    fun dismissPendingCrashReport() {
+        CrashReporter.clearPendingCrash(app)
+        _uiState.update { it.copy(pendingCrashReport = null) }
+    }
+
+    fun reportBugFromSettings() {
+        CrashReporter.logBreadcrumb("BUG_REPORT", "Opened Report a Bug from Settings")
+        val launched = CrashReporter.sendBugReportEmailIntent(app, settings.value)
+        _uiState.update {
+            it.copy(
+                activeDialog = null,
+                statusBanner = if (launched) {
+                    "Device details attached for ${CrashReporter.DEVELOPER_EMAIL}"
+                } else {
+                    it.statusBanner
+                },
+                errorMessage = if (!launched) {
+                    "No email app found to send bug report to ${CrashReporter.DEVELOPER_EMAIL}."
+                } else {
+                    it.errorMessage
+                }
             )
         }
     }

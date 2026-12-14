@@ -100,6 +100,9 @@ class MainActivity : ComponentActivity() {
                         viewModel.dismissDialog()
                         viewModel.checkForUpdates(manual = true)
                     },
+                    onReportBug = viewModel::reportBugFromSettings,
+                    onSendCrashReport = viewModel::sendPendingCrashReport,
+                    onDismissCrashReport = viewModel::dismissPendingCrashReport,
                     onForceUpdateNow = viewModel::startForceUpdateDownload,
                     onExitApp = {
                         finishAffinity()

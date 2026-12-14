@@ -2,6 +2,7 @@ package com.mexxz.youtubedownloader.download
 
 import android.content.Context
 import com.mexxz.youtubedownloader.core.AndroidMediaMuxer
+import com.mexxz.youtubedownloader.core.CrashReporter
 import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadStatus
 import com.mexxz.youtubedownloader.core.DownloadTask
@@ -186,11 +187,12 @@ class DownloadManager(
                 return
             }
 
+            CrashReporter.logBreadcrumb("DL", "Start $taskId (${initialTask.video.title})")
             updateTask(taskId) {
                 it.copy(
                     status = DownloadStatus.STARTED,
                     progress = 0.02f,
-                    statusDetail = "Preparing high-speed streams..."
+                    statusDetail = "Preparing 16-thread streams..."
                 )
             }
             syncForegroundNotification(force = true)
@@ -402,6 +404,7 @@ class DownloadManager(
                 )
             }
         } catch (t: Throwable) {
+            CrashReporter.logBreadcrumb("DL_ERR", "$taskId failed: ${t::class.java.simpleName}: ${t.message}")
             updateTask(taskId) {
                 it.copy(
                     status = DownloadStatus.FAILED,
@@ -456,14 +459,14 @@ class DownloadManager(
         onProgress: (downloaded: Long, total: Long, speedBytesPerSec: Long) -> Unit
     ) {
         val total = resolveContentLength(stream)
-        if (total < 2L * 1024L * 1024L) {
-            // Small streams (<2MB) finish faster in a single direct HTTP/2 request
+        if (total < 512L * 1024L) {
+            // Very small streams (<512KB) finish in a single direct HTTP/2 request
             downloadSingleStream(stream.url, destFile, onProgress)
             return
         }
 
-        // Parallel multi-connection byte-range segmented download (6 workers for >20MB, 4 otherwise)
-        val segmentCount = if (total >= 20L * 1024L * 1024L) 6 else 4
+        // Parallel 16-thread HTTP Byte-Range segmented download for maximum throughput
+        val segmentCount = CHUNK_THREADS.coerceAtMost((total / (32L * 1024L)).toInt().coerceAtLeast(1))
         val segmentSize = total / segmentCount
 
         RandomAccessFile(destFile, "rw").use { raf ->
@@ -523,10 +526,11 @@ class DownloadManager(
         channel: java.nio.channels.FileChannel,
         onDelta: (Long) -> Unit
     ) {
-        // Sub-chunk into max 8MB ranges per request so YouTube never throttles long-lived ranges
+        // Sub-chunk into max 8MB ranges per request so CDN never throttles long-lived sockets
         val maxSubChunk = 8L * 1024L * 1024L
         var pos = start
         val buffer = ByteArray(128 * 1024)
+        var transientFailures = 0
 
         while (pos <= end) {
             coroutineContext.ensureActive()
@@ -537,30 +541,44 @@ class DownloadManager(
                 .header("Range", "bytes=$pos-$subEnd")
                 .build()
 
-            httpClient.newCall(req).execute().use { resp ->
-                if (resp.code == 200 && pos == 0L) {
-                    throw RangeNotSupportedException()
-                }
-                if (!resp.isSuccessful && resp.code != 206) {
-                    error("HTTP ${resp.code} while downloading segment")
-                }
-                val body = resp.body ?: error("Empty segment response")
-                body.byteStream().use { input ->
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        val bb = ByteBuffer.wrap(buffer, 0, read)
-                        var written = 0
-                        while (bb.hasRemaining()) {
-                            written += channel.write(bb, pos + written)
+            try {
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.code == 200 && pos == 0L) {
+                        throw RangeNotSupportedException()
+                    }
+                    if (!resp.isSuccessful && resp.code != 206) {
+                        error("HTTP ${resp.code} while downloading segment")
+                    }
+                    val body = resp.body ?: error("Empty segment response")
+                    body.byteStream().use { input ->
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            val bb = ByteBuffer.wrap(buffer, 0, read)
+                            var written = 0
+                            while (bb.hasRemaining()) {
+                                written += channel.write(bb, pos + written)
+                            }
+                            pos += read
+                            transientFailures = 0
+                            onDelta(read.toLong())
                         }
-                        pos += read
-                        onDelta(read.toLong())
                     }
                 }
+            } catch (e: RangeNotSupportedException) {
+                throw e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                transientFailures++
+                if (transientFailures >= 3) throw e
             }
         }
+    }
+
+    companion object {
+        const val CHUNK_THREADS = 16
     }
 
     private suspend fun downloadSingleStream(
