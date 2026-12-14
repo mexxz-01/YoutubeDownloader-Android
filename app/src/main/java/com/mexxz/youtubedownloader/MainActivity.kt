@@ -85,7 +85,16 @@ class MainActivity : ComponentActivity() {
                     onSkipExistingChange = viewModel::updateSkipExisting,
                     onSubtitlesChange = viewModel::updateDefaultSubtitles,
                     onMetadataChange = viewModel::updateDefaultMetadata,
-                    onSaveAuthCookies = viewModel::saveAuthCookies
+                    onSaveAuthCookies = viewModel::saveAuthCookies,
+                    onCheckForUpdates = {
+                        viewModel.dismissDialog()
+                        viewModel.checkForUpdates(manual = true)
+                    },
+                    onForceUpdateNow = viewModel::startForceUpdateDownload,
+                    onExitApp = {
+                        finishAffinity()
+                        kotlin.system.exitProcess(0)
+                    }
                 )
             }
         }
@@ -95,6 +104,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         applyFullscreenMode()
         refreshPermissionHealth()
+        viewModel.retryInstallIfPending()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

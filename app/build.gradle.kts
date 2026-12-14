@@ -21,11 +21,21 @@ android {
         applicationId = "com.mexxz.youtubedownloader"
         minSdk = 28 // Android 9.0 (Pie) and higher
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            if (variant.buildType.name == "release") {
+                output.outputFileName = "YoutubeDownloader-v${variant.versionName}-By-Mexxz.apk"
+            }
         }
     }
 

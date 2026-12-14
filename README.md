@@ -13,7 +13,7 @@
 *Animated UI, live notification panel progress, unrestricted background downloads, and direct `0/Download/ytdownlodeder` storage.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-1.1.0-FBBF24?style=for-the-badge" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.0-FBBF24?style=for-the-badge" alt="Version 1.2.0" />
   <img src="https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 9+" />
   <img src="https://img.shields.io/badge/Kotlin-2.1.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/mexxz-01/YoutubeDownloader-Android/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Signed%20APK%20v1.1.0-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+    <img src="https://img.shields.io/badge/Download-YoutubeDownloader--v1.2.0--By--Mexxz.apk-FF3358?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
   </a>
 </p>
 
@@ -37,7 +37,8 @@
 | Feature | Details |
 | :--- | :--- |
 | 🖥️ **Immersive Fullscreen UI** | Automatically hides the top status/notification bar on launch (`shortEdges` cutout support) with smooth ambient glow & spring animations |
-| 🌀 **Animated & Smooth Icon** | Custom 60fps animated vector/canvas emblem inside the app plus an `AnimatedVectorDrawable` splash icon on Android 12+ |
+| 🔄 **Forced GitHub Auto-Updater** | Automatically scans GitHub Releases on startup; if a newer version exists, requires **Update Now** (downloads APK & opens installer directly) or **Exit App** |
+| 🌀 **3D Obsidian + Neon Icon** | Custom 3D obsidian/crimson play-triangle & amber download emblem with smooth 60fps in-app animations and Android 12+ splash animation |
 | 🔔 **Live Notification Panel Progress** | Requests notification permission and displays real-time `%`, byte progress, Cancel action, and completion tap-to-open alerts |
 | 🔋 **Unrestricted Background Downloads** | Requests `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` + holds a foreground `PARTIAL_WAKE_LOCK` so long downloads never pause in the background |
 | 📁 **Direct `0/Download/ytdownlodeder` Storage** | Requests storage permissions and saves directly to `0/Download/ytdownlodeder` on Android 9 through Android 15+ |
@@ -75,7 +76,7 @@ cd YoutubeDownloader-Android
 ```
 
 The signed APK is generated at:
-`app/build/outputs/apk/release/app-release.apk`
+`app/build/outputs/apk/release/YoutubeDownloader-v1.2.0-By-Mexxz.apk`
 
 ---
 

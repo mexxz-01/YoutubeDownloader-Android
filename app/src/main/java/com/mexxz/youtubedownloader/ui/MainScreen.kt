@@ -111,6 +111,7 @@ import com.mexxz.youtubedownloader.core.VideoDownloadOption
 import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
 import com.mexxz.youtubedownloader.ui.components.AuthSetupDialog
+import com.mexxz.youtubedownloader.ui.components.ForceUpdateDialog
 import com.mexxz.youtubedownloader.ui.components.MultipleDownloadDialog
 import com.mexxz.youtubedownloader.ui.components.SettingsDialog
 import com.mexxz.youtubedownloader.ui.components.SingleDownloadDialog
@@ -161,11 +162,7 @@ fun AnimatedBrandIcon(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF141720), Color(0xFF28221D))
-                )
-            ),
+            .background(Color(0xFF0D0F14)),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -174,12 +171,12 @@ fun AnimatedBrandIcon(
             val cx = w / 2f
             val cy = h / 2f
 
-            // Ambient radial glow
+            // Ambient neon glow
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        AmberGoldBright.copy(alpha = glowAlpha),
-                        CrimsonAccent.copy(alpha = glowAlpha * 0.45f),
+                        CrimsonAccent.copy(alpha = glowAlpha),
+                        AmberGoldBright.copy(alpha = glowAlpha * 0.35f),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -189,52 +186,68 @@ fun AnimatedBrandIcon(
                 center = Offset(cx, cy)
             )
 
-            // Smooth rotating orbital arc
-            val ringRadius = w * 0.36f
+            // Smooth rotating outer energy halo
+            val haloR = w * 0.42f
             rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        listOf(AmberGoldBright, Color(0xFFF59E0B), AmberGoldBright)
+                        listOf(
+                            Color.Transparent,
+                            CrimsonAccent.copy(alpha = 0.75f),
+                            AmberGoldBright.copy(alpha = 0.85f),
+                            Color.Transparent
+                        )
                     ),
-                    startAngle = -55f,
-                    sweepAngle = 275f,
+                    startAngle = 0f,
+                    sweepAngle = 220f,
                     useCenter = false,
-                    topLeft = Offset(cx - ringRadius, cy - ringRadius),
-                    size = Size(ringRadius * 2f, ringRadius * 2f),
-                    style = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
+                    topLeft = Offset(cx - haloR, cy - haloR),
+                    size = Size(haloR * 2f, haloR * 2f),
+                    style = Stroke(width = w * 0.036f, cap = StrokeCap.Round)
                 )
             }
 
-            // Crimson rounded media card
-            val cardW = w * 0.48f
-            val cardH = h * 0.36f
-            val cardTop = cy - cardH / 2f - h * 0.03f
-            drawRoundRect(
-                brush = Brush.linearGradient(listOf(CrimsonAccent, Color(0xFFC81038))),
-                topLeft = Offset(cx - cardW / 2f, cardTop),
-                size = Size(cardW, cardH),
-                cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
+            // Rounded obsidian play-triangle with neon crimson border
+            val tri = Path().apply {
+                moveTo(cx - w * 0.22f, cy - h * 0.26f)
+                lineTo(cx + w * 0.27f, cy)
+                lineTo(cx - w * 0.22f, cy + h * 0.26f)
+                close()
+            }
+            drawPath(
+                path = tri,
+                brush = Brush.linearGradient(listOf(Color(0xFF232734), Color(0xFF12151E)))
+            )
+            drawPath(
+                path = tri,
+                color = CrimsonAccent,
+                style = Stroke(
+                    width = w * 0.055f,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
             )
 
-            // Smooth bobbing white download arrow
-            val bobPx = arrowBob * (h / 44f)
-            val stemTop = cy - h * 0.12f + bobPx
-            val tipY = cy + h * 0.075f + bobPx
-            val strokePx = w * 0.068f
+            // Smooth bobbing white download arrow inside play core
+            val bobPx = arrowBob * (h / 48f)
+            val arrowX = cx - w * 0.04f
+            val stemTop = cy - h * 0.11f + bobPx
+            val tipY = cy + h * 0.055f + bobPx
+            val strokePx = w * 0.064f
 
             drawLine(
                 color = Color.White,
-                start = Offset(cx, stemTop),
-                end = Offset(cx, tipY),
+                start = Offset(arrowX, stemTop),
+                end = Offset(arrowX, tipY),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round
             )
-            val wingY = cy - h * 0.015f + bobPx
-            val wingX = w * 0.115f
+            val wingY = cy - h * 0.02f + bobPx
+            val wingX = w * 0.095f
             val chevron = Path().apply {
-                moveTo(cx - wingX, wingY)
-                lineTo(cx, tipY)
-                lineTo(cx + wingX, wingY)
+                moveTo(arrowX - wingX, wingY)
+                lineTo(arrowX, tipY)
+                lineTo(arrowX + wingX, wingY)
             }
             drawPath(
                 path = chevron,
@@ -246,14 +259,16 @@ fun AnimatedBrandIcon(
                 )
             )
 
-            // Amber base dock bar
-            val trayY = cy + h * 0.24f
-            drawLine(
+            // Glowing amber tray arc
+            val arcW = w * 0.23f
+            drawArc(
                 color = AmberGoldBright,
-                start = Offset(cx - w * 0.15f, trayY),
-                end = Offset(cx + w * 0.15f, trayY),
-                strokeWidth = w * 0.058f,
-                cap = StrokeCap.Round
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(arrowX - arcW / 2f, cy + h * 0.045f),
+                size = Size(arcW, h * 0.12f),
+                style = Stroke(width = w * 0.046f, cap = StrokeCap.Round)
             )
         }
     }
@@ -299,7 +314,10 @@ fun MainScreen(
     onSkipExistingChange: (Boolean) -> Unit,
     onSubtitlesChange: (Boolean) -> Unit,
     onMetadataChange: (Boolean) -> Unit,
-    onSaveAuthCookies: (String) -> Unit
+    onSaveAuthCookies: (String) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onForceUpdateNow: () -> Unit,
+    onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
     val hasActiveDownload = tasks.any {
@@ -689,7 +707,8 @@ fun MainScreen(
             onSkipExistingChange = onSkipExistingChange,
             onSubtitlesChange = onSubtitlesChange,
             onMetadataChange = onMetadataChange,
-            onOpenAuth = onOpenAuth
+            onOpenAuth = onOpenAuth,
+            onCheckForUpdates = onCheckForUpdates
         )
         ActiveDialog.AuthSetup -> AuthSetupDialog(
             currentCookies = settings.authCookies,
@@ -697,6 +716,14 @@ fun MainScreen(
             onSaveCookies = onSaveAuthCookies
         )
         null -> Unit
+    }
+
+    if (uiState.forceUpdate.updateInfo != null) {
+        ForceUpdateDialog(
+            state = uiState.forceUpdate,
+            onUpdateNow = onForceUpdateNow,
+            onExitApp = onExitApp
+        )
     }
 }
 

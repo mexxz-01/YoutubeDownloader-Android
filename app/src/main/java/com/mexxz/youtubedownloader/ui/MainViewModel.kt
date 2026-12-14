@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mexxz.youtubedownloader.YoutubeDownloaderApp
 import com.mexxz.youtubedownloader.core.AppSettings
+import com.mexxz.youtubedownloader.core.AppUpdateInfo
+import com.mexxz.youtubedownloader.core.AppUpdater
 import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadTask
 import com.mexxz.youtubedownloader.core.FileNameTemplate
@@ -17,11 +19,13 @@ import com.mexxz.youtubedownloader.core.VideoDownloadOption
 import com.mexxz.youtubedownloader.core.VideoDownloadResolver
 import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
+import com.mexxz.youtubedownloader.core.formatBytes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 sealed interface ActiveDialog {
     data class SingleSetup(val details: VideoDownloadDetails) : ActiveDialog
@@ -39,24 +43,178 @@ data class PermissionHealth(
         get() = notificationsGranted && storageGranted && batteryUnrestricted
 }
 
+data class ForceUpdateState(
+    val isChecking: Boolean = false,
+    val updateInfo: AppUpdateInfo? = null,
+    val isDownloading: Boolean = false,
+    val progress: Float = 0f,
+    val bytesStatus: String = "",
+    val downloadedApk: File? = null,
+    val needsInstallPermission: Boolean = false,
+    val errorMessage: String? = null
+)
+
 data class MainUiState(
     val query: String = "",
     val isResolving: Boolean = false,
     val statusBanner: String? = null,
     val errorMessage: String? = null,
-    val activeDialog: ActiveDialog? = null
+    val activeDialog: ActiveDialog? = null,
+    val forceUpdate: ForceUpdateState = ForceUpdateState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as YoutubeDownloaderApp
     private val settingsRepo = app.settingsRepository
     private val downloadManager = app.downloadManager
+    private val httpClient = app.downloader.client
 
     val settings: StateFlow<AppSettings> = settingsRepo.settings
     val tasks: StateFlow<List<DownloadTask>> = downloadManager.tasks
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    init {
+        checkForUpdates(manual = false)
+    }
+
+    fun checkForUpdates(manual: Boolean = false) {
+        if (_uiState.value.forceUpdate.isChecking || _uiState.value.forceUpdate.isDownloading) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    forceUpdate = it.forceUpdate.copy(isChecking = true, errorMessage = null),
+                    statusBanner = if (manual) "Scanning GitHub for updates..." else it.statusBanner
+                )
+            }
+            runCatching {
+                AppUpdater.checkForUpdate(httpClient)
+            }.onSuccess { info ->
+                if (info != null) {
+                    _uiState.update {
+                        it.copy(
+                            activeDialog = null,
+                            statusBanner = null,
+                            forceUpdate = ForceUpdateState(
+                                isChecking = false,
+                                updateInfo = info
+                            )
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            forceUpdate = it.forceUpdate.copy(isChecking = false),
+                            statusBanner = if (manual) "You are on the latest version." else it.statusBanner
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        forceUpdate = it.forceUpdate.copy(isChecking = false),
+                        errorMessage = if (manual) {
+                            "Update check failed: ${err.message ?: "Network error"}"
+                        } else it.errorMessage
+                    )
+                }
+            }
+        }
+    }
+
+    fun startForceUpdateDownload() {
+        val info = _uiState.value.forceUpdate.updateInfo ?: return
+        if (_uiState.value.forceUpdate.isDownloading) return
+
+        // If already downloaded, just trigger install/permission directly
+        val existingApk = _uiState.value.forceUpdate.downloadedApk
+        if (existingApk != null && existingApk.exists()) {
+            triggerApkInstall(existingApk)
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    forceUpdate = it.forceUpdate.copy(
+                        isDownloading = true,
+                        progress = 0f,
+                        bytesStatus = "Starting download...",
+                        errorMessage = null
+                    )
+                )
+            }
+            runCatching {
+                AppUpdater.downloadUpdateApk(
+                    context = app,
+                    client = httpClient,
+                    update = info
+                ) { frac, downloaded, total ->
+                    val status = if (total > 0) {
+                        "${formatBytes(downloaded)} / ${formatBytes(total)}"
+                    } else {
+                        formatBytes(downloaded)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            forceUpdate = it.forceUpdate.copy(
+                                isDownloading = true,
+                                progress = frac,
+                                bytesStatus = status
+                            )
+                        )
+                    }
+                }
+            }.onSuccess { apkFile ->
+                _uiState.update {
+                    it.copy(
+                        forceUpdate = it.forceUpdate.copy(
+                            isDownloading = false,
+                            progress = 1f,
+                            downloadedApk = apkFile,
+                            bytesStatus = "Ready to install"
+                        )
+                    )
+                }
+                triggerApkInstall(apkFile)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        forceUpdate = it.forceUpdate.copy(
+                            isDownloading = false,
+                            errorMessage = err.message ?: "Failed to download APK"
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryInstallIfPending() {
+        val state = _uiState.value.forceUpdate
+        val apk = state.downloadedApk ?: return
+        if (state.needsInstallPermission && apk.exists() && AppUpdater.canInstallPackages(app)) {
+            _uiState.update {
+                it.copy(forceUpdate = it.forceUpdate.copy(needsInstallPermission = false))
+            }
+            AppUpdater.launchApkInstaller(app, apk)
+        }
+    }
+
+    private fun triggerApkInstall(apkFile: File) {
+        if (AppUpdater.canInstallPackages(app)) {
+            _uiState.update {
+                it.copy(forceUpdate = it.forceUpdate.copy(needsInstallPermission = false))
+            }
+            AppUpdater.launchApkInstaller(app, apkFile)
+        } else {
+            _uiState.update {
+                it.copy(forceUpdate = it.forceUpdate.copy(needsInstallPermission = true))
+            }
+            app.startActivity(AppUpdater.requestInstallPermissionIntent(app))
+        }
+    }
 
     fun updateQuery(newQuery: String) {
         _uiState.update { it.copy(query = newQuery, errorMessage = null) }
