@@ -6,6 +6,7 @@ import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadStatus
 import com.mexxz.youtubedownloader.core.DownloadTask
 import com.mexxz.youtubedownloader.core.FileNameTemplate
+import com.mexxz.youtubedownloader.core.HistoryRepository
 import com.mexxz.youtubedownloader.core.MediaStorageHelper
 import com.mexxz.youtubedownloader.core.OkHttpNewPipeDownloader
 import com.mexxz.youtubedownloader.core.SettingsRepository
@@ -35,6 +36,7 @@ import kotlin.coroutines.coroutineContext
 class DownloadManager(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
+    private val historyRepository: HistoryRepository,
     private val httpClient: OkHttpClient
 ) {
     private val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
@@ -351,6 +353,7 @@ class DownloadManager(
                     errorMessage = null
                 )
             }
+            _tasks.value.firstOrNull { it.id == taskId }?.let { historyRepository.record(it) }
             DownloadForegroundService.notifyFinished(
                 context = context,
                 taskId = taskId,
@@ -375,6 +378,7 @@ class DownloadManager(
                     errorMessage = t.message ?: "Download failed"
                 )
             }
+            _tasks.value.firstOrNull { it.id == taskId }?.let { historyRepository.record(it) }
             DownloadForegroundService.notifyFinished(
                 context = context,
                 taskId = taskId,

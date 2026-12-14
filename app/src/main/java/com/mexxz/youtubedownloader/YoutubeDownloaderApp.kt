@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import com.mexxz.youtubedownloader.core.HistoryRepository
 import com.mexxz.youtubedownloader.core.OkHttpNewPipeDownloader
 import com.mexxz.youtubedownloader.core.SettingsRepository
 import com.mexxz.youtubedownloader.download.DownloadManager
@@ -15,6 +16,9 @@ class YoutubeDownloaderApp : Application() {
     lateinit var settingsRepository: SettingsRepository
         private set
 
+    lateinit var historyRepository: HistoryRepository
+        private set
+
     lateinit var downloader: OkHttpNewPipeDownloader
         private set
 
@@ -24,6 +28,7 @@ class YoutubeDownloaderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(this)
+        historyRepository = HistoryRepository(this)
         downloader = OkHttpNewPipeDownloader { settingsRepository.settings.value.authCookies }
         NewPipe.init(downloader, Localization.DEFAULT)
 
@@ -31,6 +36,7 @@ class YoutubeDownloaderApp : Application() {
         downloadManager = DownloadManager(
             context = this,
             settingsRepository = settingsRepository,
+            historyRepository = historyRepository,
             httpClient = downloader.client
         )
     }

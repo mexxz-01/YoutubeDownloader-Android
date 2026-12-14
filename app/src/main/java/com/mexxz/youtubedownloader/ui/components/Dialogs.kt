@@ -141,7 +141,7 @@ fun SingleDownloadDialog(
 ) {
     val video = details.video
     val options = details.options
-    // null = "All Video (4K / 2K / HD)" so 4K/2K WEBM and 1080p MP4 appear together immediately
+    // null = "All Video (4K / 2K / HD)" so 4K 2160p60 and 2K 1440p60 appear right at the top
     var selectedContainer by remember { mutableStateOf<DownloadContainer?>(null) }
     val filteredOptions = remember(selectedContainer, options) {
         val list = if (selectedContainer == null) {
@@ -152,6 +152,7 @@ fun SingleDownloadDialog(
                         .thenByDescending { it.fps }
                         .thenBy { if (it.container == DownloadContainer.MP4) 0 else 1 }
                 )
+                .distinctBy { "${it.height}:${it.fps}" }
         } else {
             options.filter { it.container == selectedContainer }
         }

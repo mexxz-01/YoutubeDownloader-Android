@@ -42,8 +42,10 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -97,10 +99,12 @@ import com.mexxz.youtubedownloader.core.AppSettings
 import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadStatus
 import com.mexxz.youtubedownloader.core.DownloadTask
+import com.mexxz.youtubedownloader.core.HistoryItem
 import com.mexxz.youtubedownloader.core.ThemeMode
 import com.mexxz.youtubedownloader.core.VideoDownloadOption
 import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
+import com.mexxz.youtubedownloader.core.formatBytes
 import com.mexxz.youtubedownloader.ui.components.AuthSetupDialog
 import com.mexxz.youtubedownloader.ui.components.ForceUpdateDialog
 import com.mexxz.youtubedownloader.ui.components.MultipleDownloadDialog
@@ -132,6 +136,7 @@ fun MainScreen(
     uiState: MainUiState,
     settings: AppSettings,
     tasks: List<DownloadTask>,
+    history: List<HistoryItem>,
     permissionHealth: PermissionHealth,
     onRequestNotificationPermission: () -> Unit,
     onRequestStoragePermission: () -> Unit,
@@ -163,6 +168,11 @@ fun MainScreen(
     onOpenExternally: (DownloadTask) -> Unit,
     onClosePlayer: () -> Unit,
     onShareFile: (DownloadTask) -> Unit,
+    onPlayHistoryItem: (HistoryItem) -> Unit,
+    onShareHistoryItem: (HistoryItem) -> Unit,
+    onRedownloadHistoryItem: (HistoryItem) -> Unit,
+    onDeleteHistoryItem: (String) -> Unit,
+    onClearHistory: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onParallelChange: (Int) -> Unit,
     onTemplateChange: (String) -> Unit,
@@ -175,6 +185,7 @@ fun MainScreen(
     onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
+    var activeTab by rememberSaveable { mutableStateOf("queue") } // "queue" or "history"
 
     // App opening animation only (plays once on cold launch, then stays off inside the app)
     var showOpeningSplash by rememberSaveable { mutableStateOf(true) }
@@ -256,6 +267,24 @@ fun MainScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconButton(
+                                onClick = {
+                                    activeTab = if (activeTab == "history") "queue" else "history"
+                                },
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = if (activeTab == "history") {
+                                        CrimsonAccent
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = "Download History",
+                                    tint = if (activeTab == "history") Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                             IconButton(
                                 onClick = onOpenAuth,
                                 colors = IconButtonDefaults.iconButtonColors(
@@ -480,56 +509,122 @@ fun MainScreen(
                     }
                 }
 
-                // Queue Header
-                if (tasks.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Downloads (${tasks.size})",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        if (tasks.any {
-                                it.status == DownloadStatus.COMPLETED ||
-                                    it.status == DownloadStatus.FAILED ||
-                                    it.status == DownloadStatus.CANCELED
-                            }
+                // Queue / History Switcher Tabs
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TabPillButton(
+                        icon = Icons.Rounded.Download,
+                        label = "Queue (${tasks.size})",
+                        selected = activeTab == "queue",
+                        onClick = { activeTab = "queue" },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TabPillButton(
+                        icon = Icons.Rounded.History,
+                        label = "History (${history.size})",
+                        selected = activeTab == "history",
+                        onClick = { activeTab = "history" },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (activeTab == "queue") {
+                    if (tasks.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = onClearFinished) {
-                                Icon(
-                                    Icons.Rounded.DeleteSweep,
-                                    contentDescription = null,
-                                    tint = SkyCyan,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Clear finished", color = SkyCyan)
+                            Text(
+                                text = "Active & Recent (${tasks.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (tasks.any {
+                                    it.status == DownloadStatus.COMPLETED ||
+                                        it.status == DownloadStatus.FAILED ||
+                                        it.status == DownloadStatus.CANCELED
+                                }
+                            ) {
+                                TextButton(onClick = onClearFinished) {
+                                    Icon(
+                                        Icons.Rounded.DeleteSweep,
+                                        contentDescription = null,
+                                        tint = SkyCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Clear finished", color = SkyCyan)
+                                }
                             }
                         }
                     }
-                }
 
-                // Download Queue or Static Empty Card
-                if (tasks.isEmpty()) {
-                    EmptyDashboardCard(modifier = Modifier.weight(1f))
+                    if (tasks.isEmpty()) {
+                        EmptyDashboardCard(modifier = Modifier.weight(1f))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(tasks, key = { it.id }) { task ->
+                                DownloadTaskCard(
+                                    task = task,
+                                    onCancel = { onCancelTask(task.id) },
+                                    onRetry = { onRetryTask(task.id) },
+                                    onRemove = { onRemoveTask(task.id) },
+                                    onOpen = { onOpenFile(task) },
+                                    onShare = { onShareFile(task) }
+                                )
+                            }
+                        }
+                    }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(tasks, key = { it.id }) { task ->
-                            DownloadTaskCard(
-                                task = task,
-                                onCancel = { onCancelTask(task.id) },
-                                onRetry = { onRetryTask(task.id) },
-                                onRemove = { onRemoveTask(task.id) },
-                                onOpen = { onOpenFile(task) },
-                                onShare = { onShareFile(task) }
+                    if (history.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Saved History (${history.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground
                             )
+                            TextButton(onClick = onClearHistory) {
+                                Icon(
+                                    Icons.Rounded.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = CrimsonAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Clear history", color = CrimsonAccent)
+                            }
+                        }
+                    }
+
+                    if (history.isEmpty()) {
+                        EmptyHistoryCard(modifier = Modifier.weight(1f))
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(history, key = { it.id }) { item ->
+                                HistoryItemCard(
+                                    item = item,
+                                    onPlay = { onPlayHistoryItem(item) },
+                                    onShare = { onShareHistoryItem(item) },
+                                    onRedownload = { onRedownloadHistoryItem(item) },
+                                    onDelete = { onDeleteHistoryItem(item.id) }
+                                )
+                            }
                         }
                     }
                 }
@@ -941,6 +1036,217 @@ private fun DownloadTaskCard(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabPillButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) CrimsonAccent else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) CrimsonAccent else MaterialTheme.colorScheme.outline
+        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else SkyCyan,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistoryCard(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = SkyCyan,
+                    modifier = Modifier.size(44.dp)
+                )
+                Text(
+                    text = "No Download History Yet",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Every completed or failed download is saved here with its quality, size, timestamp, and playback link.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryItemCard(
+    item: HistoryItem,
+    onPlay: () -> Unit,
+    onShare: () -> Unit,
+    onRedownload: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val isCompleted = item.status == DownloadStatus.COMPLETED && !item.outputUriString.isNullOrBlank()
+    val statusColor = if (item.status == DownloadStatus.COMPLETED) SuccessGreen else ErrorRed
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.clickable(enabled = isCompleted) { onPlay() }
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 104.dp, height = 60.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    AsyncImage(
+                        model = item.video.thumbnailUrl,
+                        contentDescription = item.video.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(
+                        color = Color(0xCC0F172A),
+                        shape = RoundedCornerShape(5.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                    ) {
+                        Text(
+                            text = item.video.formattedDuration,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = item.video.title,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${item.video.author} • ${item.formattedDate}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "${item.container.extension.uppercase()} • ${item.qualityLabel}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = SkyCyan,
+                            maxLines = 1
+                        )
+                        if (item.totalBytes > 0L) {
+                            Text(
+                                text = "• ${formatBytes(item.totalBytes)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.errorMessage ?: item.statusDetail.ifBlank { item.fileName },
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = statusColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isCompleted) {
+                        IconButton(
+                            onClick = onPlay,
+                            colors = IconButtonDefaults.iconButtonColors(
+                                containerColor = SuccessGreen.copy(alpha = 0.2f)
+                            ),
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = SuccessGreen, modifier = Modifier.size(22.dp))
+                        }
+                        IconButton(onClick = onShare, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Share, contentDescription = "Share", tint = SkyCyan, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    IconButton(onClick = onRedownload, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Re-download", tint = SkyCyan, modifier = Modifier.size(19.dp))
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete from history",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

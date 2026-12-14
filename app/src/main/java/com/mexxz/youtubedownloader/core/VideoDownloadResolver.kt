@@ -114,7 +114,7 @@ object VideoDownloadResolver {
         if (bestM4aAudio != null) {
             adaptiveVideo
                 .filter { it.format == MediaFormat.MPEG_4 && isMediaMuxerFriendlyMp4(it) }
-                .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
+                .sortedWith(compareByDescending<VideoStream> { parseHeight(it.resolution).takeIf { h -> h > 0 } ?: it.height }.thenByDescending { it.fps })
                 .forEach { vs ->
                     val source = vs.toStreamSource()
                     val label = formatQualityLabel(source.height, source.fps, "H.264")
@@ -137,7 +137,7 @@ object VideoDownloadResolver {
         // 2. Progressive MP4 (already muxed fallback, e.g., 360p / 720p)
         progressiveVideo
             .filter { it.format == MediaFormat.MPEG_4 }
-            .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
+            .sortedWith(compareByDescending<VideoStream> { parseHeight(it.resolution).takeIf { h -> h > 0 } ?: it.height }.thenByDescending { it.fps })
             .forEach { vs ->
                 val source = vs.toStreamSource()
                 val label = formatQualityLabel(source.height, source.fps, "Muxed")
@@ -156,11 +156,11 @@ object VideoDownloadResolver {
                 }
             }
 
-        // 3. Adaptive WEBM (VP9 + Opus)
+        // 3. Adaptive WEBM (VP9 + Opus - required for 2K 1440p & 4K 2160p on YouTube)
         if (bestWebmAudio != null) {
             adaptiveVideo
                 .filter { it.format == MediaFormat.WEBM }
-                .sortedWith(compareByDescending<VideoStream> { it.height }.thenByDescending { it.fps })
+                .sortedWith(compareByDescending<VideoStream> { parseHeight(it.resolution).takeIf { h -> h > 0 } ?: it.height }.thenByDescending { it.fps })
                 .forEach { vs ->
                     val source = vs.toStreamSource()
                     val label = formatQualityLabel(source.height, source.fps, "VP9")
@@ -221,7 +221,8 @@ object VideoDownloadResolver {
 
     @Suppress("DEPRECATION")
     private fun VideoStream.toStreamSource(): StreamSource {
-        val parsedHeight = height.takeIf { it > 0 } ?: parseHeight(resolution)
+        // Prefer resolution label ("1080p60" -> 1080) so vertical 1080x1920 videos don't report as 1920p
+        val parsedHeight = parseHeight(resolution).takeIf { it > 0 } ?: height
         val len = itagItem?.contentLength ?: -1L
         return StreamSource(
             url = content,

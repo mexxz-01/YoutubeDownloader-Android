@@ -56,12 +56,14 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsState()
             val uiState by viewModel.uiState.collectAsState()
             val tasks by viewModel.tasks.collectAsState()
+            val history by viewModel.history.collectAsState()
 
             YoutubeDownloaderTheme(themeMode = settings.themeMode) {
                 MainScreen(
                     uiState = uiState,
                     settings = settings,
                     tasks = tasks,
+                    history = history,
                     permissionHealth = permissionHealth,
                     onRequestNotificationPermission = ::openOrRequestNotificationPermission,
                     onRequestStoragePermission = ::requestRuntimePermissions,
@@ -82,6 +84,11 @@ class MainActivity : ComponentActivity() {
                     onOpenExternally = viewModel::openExternally,
                     onClosePlayer = viewModel::closePlayer,
                     onShareFile = viewModel::shareDownloadedFile,
+                    onPlayHistoryItem = viewModel::playHistoryItem,
+                    onShareHistoryItem = viewModel::shareHistoryItem,
+                    onRedownloadHistoryItem = viewModel::redownloadHistoryItem,
+                    onDeleteHistoryItem = viewModel::deleteHistoryItem,
+                    onClearHistory = viewModel::clearHistory,
                     onThemeChange = viewModel::updateThemeMode,
                     onParallelChange = viewModel::updateParallelLimit,
                     onTemplateChange = viewModel::updateFileNameTemplate,

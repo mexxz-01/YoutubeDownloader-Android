@@ -10,6 +10,7 @@ import com.mexxz.youtubedownloader.core.AppUpdater
 import com.mexxz.youtubedownloader.core.DownloadContainer
 import com.mexxz.youtubedownloader.core.DownloadTask
 import com.mexxz.youtubedownloader.core.FileNameTemplate
+import com.mexxz.youtubedownloader.core.HistoryItem
 import com.mexxz.youtubedownloader.core.QueryResolver
 import com.mexxz.youtubedownloader.core.QueryResult
 import com.mexxz.youtubedownloader.core.QueryResultKind
@@ -68,11 +69,13 @@ data class MainUiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as YoutubeDownloaderApp
     private val settingsRepo = app.settingsRepository
+    private val historyRepo = app.historyRepository
     private val downloadManager = app.downloadManager
     private val httpClient = app.downloader.client
 
     val settings: StateFlow<AppSettings> = settingsRepo.settings
     val tasks: StateFlow<List<DownloadTask>> = downloadManager.tasks
+    val history: StateFlow<List<HistoryItem>> = historyRepo.history
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -406,6 +409,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(errorMessage = "Unable to share file.") }
         }
     }
+
+    fun playHistoryItem(item: HistoryItem) {
+        openDownloadedFile(item.toDownloadTask())
+    }
+
+    fun shareHistoryItem(item: HistoryItem) {
+        shareDownloadedFile(item.toDownloadTask())
+    }
+
+    fun redownloadHistoryItem(item: HistoryItem) {
+        if (item.video.url.isNotBlank()) {
+            submitQuery(item.video.url)
+        }
+    }
+
+    fun deleteHistoryItem(id: String) = historyRepo.remove(id)
+    fun clearHistory() = historyRepo.clearAll()
 
     fun updateThemeMode(mode: ThemeMode) {
         settingsRepo.update { it.copy(themeMode = mode) }
