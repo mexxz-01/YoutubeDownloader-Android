@@ -83,6 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -114,9 +115,14 @@ import com.mexxz.youtubedownloader.ui.components.WatermarkBadge
 import com.mexxz.youtubedownloader.ui.player.BuiltInPlayerScreen
 import com.mexxz.youtubedownloader.ui.theme.CrimsonAccent
 import com.mexxz.youtubedownloader.ui.theme.ErrorRed
+import com.mexxz.youtubedownloader.ui.theme.LiquidGlassBackdrop
+import com.mexxz.youtubedownloader.ui.theme.LocalIsLiquidGlass
 import com.mexxz.youtubedownloader.ui.theme.SkyCyan
 import com.mexxz.youtubedownloader.ui.theme.SuccessGreen
 import com.mexxz.youtubedownloader.ui.theme.WarningSky
+import com.mexxz.youtubedownloader.ui.theme.glassCardBorder
+import com.mexxz.youtubedownloader.ui.theme.glassCardColor
+import com.mexxz.youtubedownloader.ui.theme.liquidGlassPanel
 import kotlinx.coroutines.delay
 
 @Composable
@@ -202,25 +208,35 @@ fun MainScreen(
         }
     }
 
+    val isLiquidGlass = LocalIsLiquidGlass.current
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                        MaterialTheme.colorScheme.background
+            .then(
+                if (isLiquidGlass) Modifier
+                else Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.background,
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            MaterialTheme.colorScheme.background
+                        )
                     )
                 )
             )
     ) {
+        if (isLiquidGlass) {
+            LiquidGlassBackdrop()
+        }
+
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 4.dp
+                    color = if (isLiquidGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    tonalElevation = if (isLiquidGlass) 0.dp else 4.dp,
+                    modifier = Modifier.liquidGlassPanel(shape = RectangleShape, tintAlpha = 0.14f, rimWidth = 0.8.dp)
                 ) {
                     Row(
                         modifier = Modifier
@@ -319,8 +335,9 @@ fun MainScreen(
             },
             bottomBar = {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 4.dp
+                    color = if (isLiquidGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    tonalElevation = if (isLiquidGlass) 0.dp else 4.dp,
+                    modifier = Modifier.liquidGlassPanel(shape = RectangleShape, tintAlpha = 0.14f, rimWidth = 0.8.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -354,21 +371,25 @@ fun MainScreen(
                 }
 
                 // Elevated Query Card
+                val queryShape = RoundedCornerShape(22.dp)
                 Card(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = queryShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f)
                     ),
-                    border = BorderStroke(
-                        1.2.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                CrimsonAccent.copy(alpha = 0.65f),
-                                SkyCyan.copy(alpha = 0.55f)
+                    border = glassCardBorder(
+                        BorderStroke(
+                            1.2.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    CrimsonAccent.copy(alpha = 0.65f),
+                                    SkyCyan.copy(alpha = 0.55f)
+                                )
                             )
                         )
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isLiquidGlass) 0.dp else 6.dp),
+                    modifier = Modifier.liquidGlassPanel(shape = queryShape, tintAlpha = 0.14f)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -722,11 +743,14 @@ private fun PermissionSetupCard(
     onStorageClick: () -> Unit,
     onBatteryClick: () -> Unit
 ) {
+    val permShape = RoundedCornerShape(18.dp)
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, SkyCyan.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+        shape = permShape,
+        color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f),
+        border = glassCardBorder(BorderStroke(1.dp, SkyCyan.copy(alpha = 0.55f))),
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassPanel(shape = permShape, tintAlpha = 0.13f)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -815,13 +839,17 @@ private fun EmptyDashboardCard(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
+        val emptyShape = RoundedCornerShape(24.dp)
         Card(
-            shape = RoundedCornerShape(24.dp),
+            shape = emptyShape,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f)
             ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (LocalIsLiquidGlass.current) 0.dp else 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassPanel(shape = emptyShape, tintAlpha = 0.13f)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -888,17 +916,21 @@ private fun DownloadTaskCard(
 
     val safeProgress = if (task.progress.isNaN()) 0f else task.progress.coerceIn(0f, 1f)
 
+    val cardShape = RoundedCornerShape(20.dp)
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f)
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.clickable(
-            enabled = task.status == DownloadStatus.COMPLETED && task.outputUriString != null
-        ) {
-            onOpen()
-        }
+        border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (LocalIsLiquidGlass.current) 0.dp else 2.dp),
+        modifier = Modifier
+            .liquidGlassPanel(shape = cardShape, tintAlpha = 0.13f)
+            .clickable(
+                enabled = task.status == DownloadStatus.COMPLETED && task.outputUriString != null
+            ) {
+                onOpen()
+            }
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -1051,15 +1083,22 @@ private fun TabPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tabShape = RoundedCornerShape(14.dp)
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) CrimsonAccent else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (selected) CrimsonAccent else MaterialTheme.colorScheme.outline
-        ),
+        shape = tabShape,
+        color = when {
+            selected && LocalIsLiquidGlass.current -> CrimsonAccent.copy(alpha = 0.72f)
+            selected -> CrimsonAccent
+            else -> glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.12f)
+        },
+        border = if (selected) {
+            BorderStroke(1.dp, Color.White.copy(alpha = if (LocalIsLiquidGlass.current) 0.65f else 0f))
+        } else {
+            glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
+        },
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(tabShape)
+            .then(if (!selected) Modifier.liquidGlassPanel(shape = tabShape, tintAlpha = 0.12f) else Modifier)
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -1090,11 +1129,17 @@ private fun EmptyHistoryCard(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
+        val histEmptyShape = RoundedCornerShape(24.dp)
         Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
+            shape = histEmptyShape,
+            colors = CardDefaults.cardColors(
+                containerColor = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f)
+            ),
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (LocalIsLiquidGlass.current) 0.dp else 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassPanel(shape = histEmptyShape, tintAlpha = 0.13f)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -1133,11 +1178,17 @@ private fun HistoryItemCard(
     val isCompleted = item.status == DownloadStatus.COMPLETED && !item.outputUriString.isNullOrBlank()
     val statusColor = if (item.status == DownloadStatus.COMPLETED) SuccessGreen else ErrorRed
 
+    val histCardShape = RoundedCornerShape(20.dp)
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.clickable(enabled = isCompleted) { onPlay() }
+        shape = histCardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.14f)
+        ),
+        border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (LocalIsLiquidGlass.current) 0.dp else 2.dp),
+        modifier = Modifier
+            .liquidGlassPanel(shape = histCardShape, tintAlpha = 0.13f)
+            .clickable(enabled = isCompleted) { onPlay() }
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

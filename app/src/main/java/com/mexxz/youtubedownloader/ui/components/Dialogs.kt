@@ -93,15 +93,27 @@ import com.mexxz.youtubedownloader.core.VideoItem
 import com.mexxz.youtubedownloader.core.VideoQualityPreference
 import com.mexxz.youtubedownloader.core.formatBytes
 import com.mexxz.youtubedownloader.ui.ForceUpdateState
+import com.mexxz.youtubedownloader.ui.theme.LocalIsLiquidGlass
+import com.mexxz.youtubedownloader.ui.theme.glassCardBorder
+import com.mexxz.youtubedownloader.ui.theme.glassCardColor
+import com.mexxz.youtubedownloader.ui.theme.liquidGlassPanel
 import kotlin.math.roundToInt
 
 @Composable
 fun WatermarkBadge(modifier: Modifier = Modifier) {
+    val isGlass = LocalIsLiquidGlass.current
+    val pillShape = RoundedCornerShape(50)
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+        modifier = modifier.then(
+            if (isGlass) Modifier.liquidGlassPanel(shape = pillShape, tintAlpha = 0.16f) else Modifier
+        ),
+        shape = pillShape,
+        color = if (isGlass) Color(0x3310223E) else MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+        border = if (isGlass) {
+            glassCardBorder(BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)))
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+        }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -177,13 +189,16 @@ fun SingleDownloadDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val dlgShape = RoundedCornerShape(24.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
-                .heightIn(max = 680.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+                .heightIn(max = 680.dp)
+                .liquidGlassPanel(shape = dlgShape, tintAlpha = 0.15f),
+            shape = dlgShape,
+            color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.16f),
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+            tonalElevation = if (LocalIsLiquidGlass.current) 0.dp else 6.dp
         ) {
             Column(
                 modifier = Modifier
@@ -414,13 +429,16 @@ fun MultipleDownloadDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val multiShape = RoundedCornerShape(24.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .heightIn(max = 720.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+                .heightIn(max = 720.dp)
+                .liquidGlassPanel(shape = multiShape, tintAlpha = 0.15f),
+            shape = multiShape,
+            color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.16f),
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+            tonalElevation = if (LocalIsLiquidGlass.current) 0.dp else 6.dp
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -625,21 +643,48 @@ fun SettingsDialog(
         mutableFloatStateOf(settings.parallelLimit.toFloat())
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Settings", fontWeight = FontWeight.Bold)
-                WatermarkBadge()
-            }
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val settingsShape = RoundedCornerShape(26.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .heightIn(max = 690.dp)
+                .liquidGlassPanel(shape = settingsShape, tintAlpha = 0.16f),
+            shape = settingsShape,
+            color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.16f),
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline)),
+            tonalElevation = if (LocalIsLiquidGlass.current) 0.dp else 6.dp
+        ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        WatermarkBadge()
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+
                 Text("Theme", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = settings.themeMode == mode,
@@ -757,14 +802,16 @@ fun SettingsDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Done")
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Done")
+                }
             }
         }
-    )
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -780,12 +827,15 @@ fun AuthSetupDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val authShape = RoundedCornerShape(24.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .heightIn(max = 680.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+                .heightIn(max = 680.dp)
+                .liquidGlassPanel(shape = authShape, tintAlpha = 0.15f),
+            shape = authShape,
+            color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.16f),
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -881,14 +931,16 @@ fun ForceUpdateDialog(
             usePlatformDefaultWidth = false
         )
     ) {
+        val updShape = RoundedCornerShape(24.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .heightIn(max = 620.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                .heightIn(max = 620.dp)
+                .liquidGlassPanel(shape = updShape, tintAlpha = 0.15f),
+            shape = updShape,
+            color = glassCardColor(MaterialTheme.colorScheme.surface, alpha = 0.16f),
+            tonalElevation = if (LocalIsLiquidGlass.current) 0.dp else 8.dp,
+            border = glassCardBorder(BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)))
         ) {
             Column(
                 modifier = Modifier

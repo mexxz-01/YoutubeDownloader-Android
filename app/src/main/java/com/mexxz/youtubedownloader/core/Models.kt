@@ -8,7 +8,8 @@ import java.util.UUID
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     DARK("Dark"),
-    LIGHT("Light")
+    LIGHT("Light"),
+    LIQUID_GLASS("Liquid Glass")
 }
 
 enum class DownloadContainer(
