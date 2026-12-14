@@ -21,8 +21,8 @@ android {
         applicationId = "com.mexxz.youtubedownloader"
         minSdk = 28 // Android 9.0 (Pie) and higher
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -127,6 +127,10 @@ dependencies {
 
     // Image loading (thumbnails)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Built-in MX-style Video & Audio Player (Media3 ExoPlayer)
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
 
     // YouTube Extraction (NewPipeExtractor)
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")

@@ -111,8 +111,8 @@ fun WatermarkBadge(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f))
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -125,12 +125,12 @@ fun WatermarkBadge(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.1.sp
                 ),
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Icon(
                 imageVector = Icons.Rounded.Favorite,
                 contentDescription = "Heart Sticker",
-                tint = Color(0xFFFF3358),
+                tint = Color(0xFFFF2E54),
                 modifier = Modifier
                     .size(15.dp)
                     .scale(heartScale)

@@ -8,52 +8,55 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.mexxz.youtubedownloader.core.ThemeMode
 
-val AmberGold = Color(0xFFF9A825)
-val AmberGoldBright = Color(0xFFFBBF24)
-val CrimsonAccent = Color(0xFFFF3358)
-val CharcoalSurface = Color(0xFF161922)
-val CharcoalCard = Color(0xFF1E222E)
-val CharcoalBg = Color(0xFF0D0F14)
+// High-contrast Midnight Navy-Slate + Electric Crimson + Sky Cyan palette (NO black/gold)
+val CrimsonAccent = Color(0xFFFF2E54)
+val SkyCyan = Color(0xFF38BDF8)
+val IndigoAccent = Color(0xFF818CF8)
+val NavyBg = Color(0xFF101828)
+val NavySurface = Color(0xFF1B263B)
+val NavyCard = Color(0xFF24344D)
 val SuccessGreen = Color(0xFF22C55E)
-val WarningAmber = Color(0xFFF59E0B)
-val ErrorRed = Color(0xFFEF4444)
+val WarningSky = Color(0xFF38BDF8)
+val ErrorRed = Color(0xFFFF5A6E)
 
 private val DarkColors = darkColorScheme(
-    primary = AmberGoldBright,
-    onPrimary = Color(0xFF1C1600),
-    primaryContainer = Color(0xFF473300),
-    onPrimaryContainer = Color(0xFFFFDF8E),
-    secondary = CrimsonAccent,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF561224),
-    onSecondaryContainer = Color(0xFFFFD9DF),
-    tertiary = Color(0xFF60A5FA),
-    background = CharcoalBg,
-    onBackground = Color(0xFFF8FAFC),
-    surface = CharcoalSurface,
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = CharcoalCard,
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF2D3343)
+    primary = CrimsonAccent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF5C1023),
+    onPrimaryContainer = Color(0xFFFFD9E0),
+    secondary = SkyCyan,
+    onSecondary = Color(0xFF082F49),
+    secondaryContainer = Color(0xFF123B58),
+    onSecondaryContainer = Color(0xFFE0F2FE),
+    tertiary = IndigoAccent,
+    onTertiary = Color.White,
+    background = NavyBg,
+    onBackground = Color.White,
+    surface = NavySurface,
+    onSurface = Color.White,
+    surfaceVariant = NavyCard,
+    onSurfaceVariant = Color(0xFFE2E8F0),
+    outline = Color(0xFF425574)
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFFD97706),
+    primary = Color(0xFFE11D48),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFEF3C7),
-    onPrimaryContainer = Color(0xFF451A03),
-    secondary = Color(0xFFE11D48),
+    primaryContainer = Color(0xFFFFE4E6),
+    onPrimaryContainer = Color(0xFF4C0519),
+    secondary = Color(0xFF0284C7),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFE4E6),
-    onSecondaryContainer = Color(0xFF4C0519),
-    tertiary = Color(0xFF2563EB),
-    background = Color(0xFFF4F6FA),
+    secondaryContainer = Color(0xFFE0F2FE),
+    onSecondaryContainer = Color(0xFF082F49),
+    tertiary = Color(0xFF4F46E5),
+    onTertiary = Color.White,
+    background = Color(0xFFF1F5F9),
     onBackground = Color(0xFF0F172A),
     surface = Color.White,
     onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE8ECF4),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1)
+    surfaceVariant = Color(0xFFE2E8F0),
+    onSurfaceVariant = Color(0xFF334155),
+    outline = Color(0xFF94A3B8)
 )
 
 @Composable

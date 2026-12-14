@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
                     onRemoveTask = viewModel::removeTask,
                     onClearFinished = viewModel::clearFinishedTasks,
                     onOpenFile = viewModel::openDownloadedFile,
+                    onOpenExternally = viewModel::openExternally,
+                    onClosePlayer = viewModel::closePlayer,
                     onShareFile = viewModel::shareDownloadedFile,
                     onThemeChange = viewModel::updateThemeMode,
                     onParallelChange = viewModel::updateParallelLimit,

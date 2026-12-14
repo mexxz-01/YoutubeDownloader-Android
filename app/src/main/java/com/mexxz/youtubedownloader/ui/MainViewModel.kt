@@ -60,6 +60,7 @@ data class MainUiState(
     val statusBanner: String? = null,
     val errorMessage: String? = null,
     val activeDialog: ActiveDialog? = null,
+    val activePlayerTask: DownloadTask? = null,
     val forceUpdate: ForceUpdateState = ForceUpdateState()
 )
 
@@ -368,8 +369,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearFinishedTasks() = downloadManager.clearFinished()
 
     fun openDownloadedFile(task: DownloadTask) {
+        if (task.outputUriString.isNullOrBlank()) {
+            _uiState.update { it.copy(errorMessage = "Video file not available.") }
+            return
+        }
+        _uiState.update { it.copy(activePlayerTask = task) }
+    }
+
+    fun closePlayer() {
+        _uiState.update { it.copy(activePlayerTask = null) }
+    }
+
+    fun openExternally(task: DownloadTask) {
         if (!downloadManager.openTask(task)) {
-            _uiState.update { it.copy(errorMessage = "No compatible player app found.") }
+            _uiState.update { it.copy(errorMessage = "No external player app found.") }
         }
     }
 
