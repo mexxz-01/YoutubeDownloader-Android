@@ -156,17 +156,32 @@ fun SingleDownloadDialog(
     // null = "All Video (4K / 2K / HD)" so 4K 2160p60 and 2K 1440p60 appear right at the top
     var selectedContainer by remember { mutableStateOf<DownloadContainer?>(null) }
     val filteredOptions = remember(selectedContainer, options) {
-        val list = if (selectedContainer == null) {
-            options
-                .filter { !it.container.isAudioOnly }
-                .sortedWith(
-                    compareByDescending<VideoDownloadOption> { it.height }
-                        .thenByDescending { it.fps }
-                        .thenBy { if (it.container == DownloadContainer.MP4) 0 else 1 }
-                )
-                .distinctBy { "${it.height}:${it.fps}" }
-        } else {
-            options.filter { it.container == selectedContainer }
+        val list = when (selectedContainer) {
+            null -> {
+                options
+                    .filter { !it.container.isAudioOnly }
+                    .sortedWith(
+                        compareByDescending<VideoDownloadOption> { it.height }
+                            .thenByDescending { it.fps }
+                            .thenBy { if (it.container == DownloadContainer.MP4) 0 else 1 }
+                    )
+                    .distinctBy { "${it.height}:${it.fps}" }
+            }
+            DownloadContainer.MP4 -> {
+                val mp4 = options.filter { it.container == DownloadContainer.MP4 }
+                val hasOver1080 = mp4.any { it.height > 1080 }
+                if (hasOver1080) {
+                    mp4.sortedWith(compareByDescending<VideoDownloadOption> { it.height }.thenByDescending { it.fps })
+                } else {
+                    // Surface 2K 1440p60 & 4K 2160p60 WEBM streams at the top so 2K/4K are never hidden
+                    val hiResWebm = options.filter { it.container == DownloadContainer.WEBM && it.height > 1080 }
+                    (hiResWebm + mp4).sortedWith(
+                        compareByDescending<VideoDownloadOption> { it.height }
+                            .thenByDescending { it.fps }
+                    )
+                }
+            }
+            else -> options.filter { it.container == selectedContainer }
         }
         list.ifEmpty { options }
     }

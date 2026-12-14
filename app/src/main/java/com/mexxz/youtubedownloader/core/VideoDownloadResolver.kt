@@ -1,5 +1,6 @@
 package com.mexxz.youtubedownloader.core
 
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.MediaFormat
@@ -91,11 +92,11 @@ object VideoDownloadResolver {
 
     private fun buildDownloadOptions(info: StreamInfo): List<VideoDownloadOption> {
         val progressiveVideo = info.videoStreams
-            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.content.isNotBlank() }
+            .filter { it.isUrl && it.content.startsWith("http", ignoreCase = true) }
         val adaptiveVideo = info.videoOnlyStreams
-            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.content.isNotBlank() }
+            .filter { it.isUrl && it.content.startsWith("http", ignoreCase = true) }
         val audioStreams = info.audioStreams
-            .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.content.isNotBlank() }
+            .filter { it.isUrl && it.content.startsWith("http", ignoreCase = true) }
 
         val bestM4aAudio = audioStreams
             .filter { it.format == MediaFormat.M4A }
@@ -110,28 +111,33 @@ object VideoDownloadResolver {
         val options = mutableListOf<VideoDownloadOption>()
         val seenKeys = HashSet<String>()
 
-        // 1. Adaptive MP4 (H.264 / MPEG-4 preferred for Android MediaMuxer compatibility on Android 9+)
+        // 1. Adaptive MP4 (H.264 preferred; AV1 allowed on Android 10+ for 2K/4K MP4)
         if (bestM4aAudio != null) {
-            adaptiveVideo
-                .filter { it.format == MediaFormat.MPEG_4 && isMediaMuxerFriendlyMp4(it) }
-                .sortedWith(compareByDescending<VideoStream> { parseHeight(it.resolution).takeIf { h -> h > 0 } ?: it.height }.thenByDescending { it.fps })
-                .forEach { vs ->
-                    val source = vs.toStreamSource()
-                    val label = formatQualityLabel(source.height, source.fps, "H.264")
-                    val key = "MP4:${source.height}:${source.fps}"
-                    if (seenKeys.add(key)) {
-                        options += VideoDownloadOption(
-                            container = DownloadContainer.MP4,
-                            qualityLabel = label,
-                            height = source.height,
-                            fps = source.fps,
-                            isMuxedAlready = false,
-                            videoStream = source,
-                            audioStream = bestM4aAudio,
-                            estimatedBytes = sumPositive(source.contentLength, bestM4aAudio.contentLength)
-                        )
-                    }
+            sortByResolutionDesc(
+                adaptiveVideo.filter { it.format == MediaFormat.MPEG_4 && isMediaMuxerFriendlyMp4(it) }
+            ).forEach { vs ->
+                val source = vs.toStreamSource()
+                val codecTag = when {
+                    source.codec?.lowercase()?.startsWith("av01") == true -> "AV1"
+                    source.codec?.lowercase()?.startsWith("hvc1") == true ||
+                        source.codec?.lowercase()?.startsWith("hev1") == true -> "HEVC"
+                    else -> "H.264"
                 }
+                val label = formatQualityLabel(source.height, source.fps, codecTag)
+                val key = "MP4:${source.height}:${source.fps}"
+                if (seenKeys.add(key)) {
+                    options += VideoDownloadOption(
+                        container = DownloadContainer.MP4,
+                        qualityLabel = label,
+                        height = source.height,
+                        fps = source.fps,
+                        isMuxedAlready = false,
+                        videoStream = source,
+                        audioStream = bestM4aAudio,
+                        estimatedBytes = sumPositive(source.contentLength, bestM4aAudio.contentLength)
+                    )
+                }
+            }
         }
 
         // 2. Progressive MP4 (already muxed fallback, e.g., 360p / 720p)
@@ -212,11 +218,22 @@ object VideoDownloadResolver {
         return options
     }
 
+    @Suppress("DEPRECATION")
+    private fun sortByResolutionDesc(streams: List<VideoStream>): List<VideoStream> {
+        return streams.sortedWith(
+            compareByDescending<VideoStream> { parseHeight(it.resolution).takeIf { h -> h > 0 } ?: it.height }
+                .thenByDescending { it.fps }
+                .thenBy { if (it.codec?.lowercase()?.startsWith("avc1") == true) 0 else 1 }
+        )
+    }
+
     private fun isMediaMuxerFriendlyMp4(stream: VideoStream): Boolean {
         val codec = stream.codec?.lowercase() ?: return true
-        // Android 9 MediaMuxer reliably muxes H.264 (avc1) and HEVC (hvc1/hev1) into MP4;
-        // AV1 (av01) inside MP4 MediaMuxer fails on Android 9/10 devices.
-        return !codec.startsWith("av01")
+        // Android 10+ (API 29+) MediaMuxer supports AV1 in MP4; on Android 9 stick to H.264/HEVC
+        if (codec.startsWith("av01")) {
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        }
+        return true
     }
 
     @Suppress("DEPRECATION")

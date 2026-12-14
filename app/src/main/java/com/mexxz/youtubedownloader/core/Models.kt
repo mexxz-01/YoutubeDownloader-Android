@@ -25,13 +25,13 @@ enum class DownloadContainer(
 }
 
 enum class VideoQualityPreference(val label: String, val maxHeight: Int?) {
-    HIGHEST("Highest quality", null),
-    UHD_2160("≤ 2160p (4K)", 2160),
-    QHD_1440("≤ 1440p", 1440),
-    FHD_1080("≤ 1080p", 1080),
-    HD_720("≤ 720p", 720),
-    SD_480("≤ 480p", 480),
-    LOW_360("≤ 360p", 360),
+    HIGHEST("Highest (4K / 2K)", null),
+    UHD_2160("4K (2160p60)", 2160),
+    QHD_1440("2K (1440p60)", 1440),
+    FHD_1080("Full HD (1080p60)", 1080),
+    HD_720("HD (720p60)", 720),
+    SD_480("SD (480p)", 480),
+    LOW_360("Low (360p)", 360),
     LOWEST("Lowest quality", 0)
 }
 
